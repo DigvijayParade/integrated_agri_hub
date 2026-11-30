@@ -227,7 +227,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
                   Expanded(child: _buildNavItem(Icons.home_outlined, Icons.home, TranslationService.tr('dashboard'), 0)),
                   Expanded(child: _buildNavItem(Icons.storefront_outlined, Icons.storefront, TranslationService.tr('market_prices'), 1)),
                   const SizedBox(width: 56),
-                  Expanded(child: _buildNavItem(Icons.assignment_outlined, Icons.assignment, 'Daily Tasks', 2)),
+                  Expanded(child: _buildNavItem(Icons.assignment_outlined, Icons.assignment, TranslationService.tr('tasks'), 2)),
                   Expanded(child: _buildNavItem(Icons.school_outlined, Icons.school, TranslationService.tr('education'), 3)),
                 ],
               ),
@@ -375,18 +375,21 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
       final db = FirebaseFirestore.instance;
       
       await db.runTransaction((transaction) async {
-        final farmerRef = db.collection('users').doc(farmerUid);
-        final shopRef = db.collection('shopkeepers').doc(shopUid);
-        
-        final farmerDoc = await transaction.get(farmerRef);
-        var shopDoc = await transaction.get(shopRef);
-        
+        var farmerDoc = await transaction.get(db.collection('farmers').doc(farmerUid));
+        if (!farmerDoc.exists) {
+          farmerDoc = await transaction.get(db.collection('users').doc(farmerUid));
+        }
+
+        var shopDoc = await transaction.get(db.collection('shopkeepers').doc(shopUid));
         if (!shopDoc.exists) {
             shopDoc = await transaction.get(db.collection('users').doc(shopUid));
         }
 
-        if (!farmerDoc.exists || !shopDoc.exists) {
-          throw Exception("User data missing.");
+        if (!farmerDoc.exists) {
+          throw Exception("Farmer account not found in database.");
+        }
+        if (!shopDoc.exists) {
+          throw Exception("Shopkeeper account not found in database.");
         }
 
         final int farmerCoins = (farmerDoc.data()?['greenCoins'] as num?)?.toInt() ?? 0;
@@ -397,7 +400,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
           throw Exception("Insufficient Green Coins.");
         }
 
-        transaction.update(farmerRef, {'greenCoins': farmerCoins - coinsToDeduct});
+        transaction.update(farmerDoc.reference, {'greenCoins': farmerCoins - coinsToDeduct});
         
         transaction.update(shopDoc.reference, {
           'greenCoinsReceived': shopCoins + coinsToDeduct,
@@ -549,7 +552,7 @@ class _DashboardViewState extends State<_DashboardView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Namaste,', style: TextStyle(fontSize: 14, color: Colors.black54)),
+                        Text(TranslationService.tr('namaste'), style: const TextStyle(fontSize: 14, color: Colors.black54)),
                         const SizedBox(height: 2),
                         Text('${widget.farmerName} \u{1F33E}',
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen),
@@ -603,20 +606,20 @@ class _DashboardViewState extends State<_DashboardView> {
             const SizedBox(height: 28),
 
             // Quick Progress
-            const Text('Quick Progress', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+            Text(TranslationService.tr('quick_progress'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
             const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
               child: Row(children: [
-                _progressCard("Today's Streak", '${widget.streak} Days', widget.streak > 0 ? 'Keep it up! 🔥' : 'Start your streak!', Icons.local_fire_department, Colors.orange),
+                _progressCard(TranslationService.tr('today_streak'), '${widget.streak} ${TranslationService.tr('days')}', widget.streak > 0 ? TranslationService.tr('keep_it_up') : TranslationService.tr('start_streak'), Icons.local_fire_department, Colors.orange),
                 const SizedBox(width: 14),
-                _progressCard('Quizzes Done', '${widget.completedQuizzesCount}', 'Complete to earn coins', Icons.assignment_turned_in, _kGreen),
+                _progressCard(TranslationService.tr('quizzes_done'), '${widget.completedQuizzesCount}', TranslationService.tr('complete_to_earn'), Icons.assignment_turned_in, _kGreen),
                 const SizedBox(width: 14),
                 _progressCard(
-                  'Tasks Pending', 
+                  TranslationService.tr('tasks_pending'), 
                   '${_tasks.where((t) => t.status != 'Approved').length}', 
-                  'Complete for rewards', 
+                  TranslationService.tr('complete_for_rewards'), 
                   Icons.pending_actions, 
                   Colors.blueAccent,
                 ),
@@ -625,7 +628,7 @@ class _DashboardViewState extends State<_DashboardView> {
             const SizedBox(height: 28),
 
             // Real-life Tasks Window
-            const Text('Real-Life Tasks & Rewards', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+            Text(TranslationService.tr('real_life_tasks'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
             const SizedBox(height: 12),
             if (_tasksLoading)
               const Center(child: Padding(
@@ -636,13 +639,13 @@ class _DashboardViewState extends State<_DashboardView> {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: const Center(
+                child: Center(
                   child: Column(children: [
-                    Icon(Icons.assignment_outlined, size: 48, color: Colors.black26),
-                    SizedBox(height: 12),
-                    Text('No tasks assigned yet', style: TextStyle(color: Colors.black45, fontSize: 15)),
-                    SizedBox(height: 4),
-                    Text('Admin will assign tasks for your crops soon', style: TextStyle(color: Colors.black38, fontSize: 13)),
+                    const Icon(Icons.assignment_outlined, size: 48, color: Colors.black26),
+                    const SizedBox(height: 12),
+                    Text(TranslationService.tr('no_tasks_yet'), style: const TextStyle(color: Colors.black45, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(TranslationService.tr('admin_will_assign'), style: const TextStyle(color: Colors.black38, fontSize: 13)),
                   ]),
                 ),
               )
@@ -1351,7 +1354,7 @@ class _ProfileModalState extends State<_ProfileModal> {
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: const Text('Log Out'),
-                      content: const Text('Are you sure you want to log out of Integrated Agri Hub?'),
+                      content: const Text('Are you sure you want to log out of KrishiVed?'),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, false),

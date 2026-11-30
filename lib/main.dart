@@ -10,6 +10,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:integrated_agri_hub/theme/app_theme.dart';
+import 'package:integrated_agri_hub/services/translation_service.dart';
+import 'package:integrated_agri_hub/l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +37,9 @@ void main() async {
     }
   });
 
+  // Initialize Translation Service
+  await TranslationService().init();
+
   runApp(const MyApp());
 }
 
@@ -43,11 +48,19 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Integrated Agri Hub',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const AuthGate(),
+    return AnimatedBuilder(
+      animation: TranslationService(),
+      builder: (context, child) {
+        return MaterialApp(
+          title: 'KrishiVed',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          locale: Locale(TranslationService().currentLanguageCode),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AuthGate(),
+        );
+      },
     );
   }
 }
@@ -144,7 +157,7 @@ class _AppSplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const Text(
-              'Integrated Agri Hub',
+              'KrishiVed',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,

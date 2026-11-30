@@ -1,6 +1,5 @@
-import 'dart:io';
-import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:integrated_agri_hub/services/tts_service.dart';
 
 enum AppLanguage { english, hindi, marathi }
@@ -12,6 +11,14 @@ class TranslationService extends ChangeNotifier {
 
   AppLanguage _currentLanguage = AppLanguage.english;
   AppLanguage get currentLanguage => _currentLanguage;
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedLang = prefs.getString('app_language');
+    if (savedLang != null) {
+      setLanguage(savedLang, save: false);
+    }
+  }
 
   String get currentLanguageCode {
     switch (_currentLanguage) {
@@ -35,18 +42,28 @@ class TranslationService extends ChangeNotifier {
     }
   }
 
-  void setLanguage(String lang) {
+  void setLanguage(String lang, {bool save = true}) async {
     final lower = lang.toLowerCase();
     String ttsLang = "en-US";
+    String prefsCode = "en";
+    
     if (lower.contains('hindi') || lower.contains('हिंदी') || lower == 'hi') {
       _currentLanguage = AppLanguage.hindi;
       ttsLang = "hi-IN";
+      prefsCode = "hi";
     } else if (lower.contains('marathi') || lower.contains('मराठी') || lower == 'mr') {
       _currentLanguage = AppLanguage.marathi;
       ttsLang = "mr-IN";
+      prefsCode = "mr";
     } else {
       _currentLanguage = AppLanguage.english;
       ttsLang = "en-US";
+      prefsCode = "en";
+    }
+    
+    if (save) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('app_language', prefsCode);
     }
     
     // Sync TTS Engine
@@ -129,18 +146,18 @@ class TranslationService extends ChangeNotifier {
     },
     'farmer': {
       'en': 'Farmer',
-      'hi': 'किसान (Farmer)',
-      'mr': 'शेतकरी (Farmer)',
+      'hi': 'किसान',
+      'mr': 'शेतकरी',
     },
     'shopkeeper': {
       'en': 'Shopkeeper',
-      'hi': 'दुकानदार (Shopkeeper)',
-      'mr': 'दुकानदार (Shopkeeper)',
+      'hi': 'दुकानदार',
+      'mr': 'दुकानदार',
     },
     'admin': {
       'en': 'Government Admin',
-      'hi': 'शासकीय अधिकारी (Govt Admin)',
-      'mr': 'शासकीय अधिकारी (Govt Admin)',
+      'hi': 'शासकीय अधिकारी',
+      'mr': 'शासकीय अधिकारी',
     },
     'logout': {
       'en': 'Sign Out',
@@ -538,6 +555,296 @@ class TranslationService extends ChangeNotifier {
       'en': 'Task Description',
       'hi': 'कार्य का विवरण',
       'mr': 'कार्याचे वर्णन',
+    },
+    'integrated_agri_hub': {
+      'en': 'KrishiVed',
+      'hi': 'कृषिवेद (KrishiVed)',
+      'mr': 'कृषिवेद (KrishiVed)',
+    },
+    'register': {
+      'en': 'Register',
+      'hi': 'पंजीकरण',
+      'mr': 'नोंदणी',
+    },
+    'choose_account_type': {
+      'en': 'Choose your account type to access personalized tools',
+      'hi': 'व्यक्तिगत टूल एक्सेस करने के लिए अपना खाता प्रकार चुनें',
+      'mr': 'वैयक्तिकृत साधने वापरण्यासाठी तुमचा खाते प्रकार निवडा',
+    },
+    'most_popular': {
+      'en': 'Most Popular',
+      'hi': 'सबसे लोकप्रिय',
+      'mr': 'सर्वात लोकप्रिय',
+    },
+    'agri_business': {
+      'en': 'Agri Business',
+      'hi': 'कृषि व्यवसाय',
+      'mr': 'कृषी व्यवसाय',
+    },
+    'official': {
+      'en': 'Official',
+      'hi': 'शासकीय',
+      'mr': 'अधिकृत',
+    },
+    'farmer_desc': {
+      'en': 'AI Crop Doctor, Live Mandi Prices, Weather & Green Rewards',
+      'hi': 'फसल प्रबंधन, लाइव मंडी भाव, AI डॉक्टर और ग्रीन कॉइन्स',
+      'mr': 'पीक व्यवस्थापन, थेट बाजार भाव, AI डॉक्टर आणि ग्रीन कॉइन्स',
+    },
+    'shopkeeper_desc': {
+      'en': 'Generate Sales QR, Verify Farmer Proofs & Inventory',
+      'hi': 'कृषि दुकान प्रबंधन, डिजिटल QR कोड और त्वरित भुगतान',
+      'mr': 'कृषी दुकान व्यवस्थापन, डिजिटल QR कोड आणि त्वरित व्यवहार',
+    },
+    'admin_desc': {
+      'en': 'Govt Agricultural Officer Portal & Policy Controls',
+      'hi': 'शासकीय कृषि अधिकारी एवं बाज़ार प्रबंधन',
+      'mr': 'शासकीय कृषी अधिकारी आणि बाजार व्यवस्थापन',
+    },
+    'govt_admin_login': {
+      'en': 'Govt Admin Login',
+      'hi': 'शासकीय एडमिन लॉगिन',
+      'mr': 'शासकीय अधिकारी लॉगिन',
+    },
+    'official_portal': {
+      'en': 'Official Access Portal',
+      'hi': 'आधिकारिक प्रवेश पोर्टल',
+      'mr': 'अधिकृत प्रवेश पोर्टल',
+    },
+    'enter_govt_credentials': {
+      'en': 'Enter Government Agricultural Officer credentials:',
+      'hi': 'शासकीय कृषि अधिकारी क्रेडेंशियल्स दर्ज करें:',
+      'mr': 'शासकीय कृषी अधिकारी क्रेडेन्शियल्स प्रविष्ट करा:',
+    },
+    'officer_id_email': {
+      'en': 'Admin Officer ID / Email',
+      'hi': 'अधिकारी आईडी / ईमेल',
+      'mr': 'अधिकारी आयडी / ईमेल',
+    },
+    'login_to_portal': {
+      'en': 'Login to Portal',
+      'hi': 'पोर्टल पर लॉगिन करें',
+      'mr': 'पोर्टलवर लॉगिन करा',
+    },
+    'cancel': {
+      'en': 'Cancel',
+      'hi': 'रद्द करें',
+      'mr': 'रद्द करा',
+    },
+    'save': {
+      'en': 'Save',
+      'hi': 'सुरक्षित करें',
+      'mr': 'जतन करा',
+    },
+    'digital_india_initiative': {
+      'en': 'KrishiVed • Digital India Initiative',
+      'hi': 'कृषिवेद • डिजिटल इंडिया पहल',
+      'mr': 'कृषिवेद • डिजिटल इंडिया उपक्रम',
+    },
+    'good_morning': {
+      'en': 'Good Morning',
+      'hi': 'शुभ प्रभात',
+      'mr': 'शुभ सकाळ',
+    },
+    'good_afternoon': {
+      'en': 'Good Afternoon',
+      'hi': 'शुभ दोपहर',
+      'mr': 'शुभ दुपार',
+    },
+    'good_evening': {
+      'en': 'Good Evening',
+      'hi': 'शुभ संध्या',
+      'mr': 'शुभ संध्याकाळ',
+    },
+    'dont_have_account_register': {
+      'en': "Don't have an account? Register Now",
+      'hi': 'खाता नहीं है? अभी पंजीकरण करें',
+      'mr': 'खाते नाही? आता नोंदणी करा',
+    },
+    'farmer_registration': {
+      'en': 'Farmer Registration',
+      'hi': 'किसान पंजीकरण',
+      'mr': 'शेतकरी नोंदणी',
+    },
+    'shopkeeper_registration': {
+      'en': 'Shopkeeper Registration',
+      'hi': 'दुकानदार पंजीकरण',
+      'mr': 'दुकानदार नोंदणी',
+    },
+    'personal_info': {
+      'en': 'Personal Information',
+      'hi': 'व्यक्तिगत जानकारी',
+      'mr': 'वैयक्तिक माहिती',
+    },
+    'confirm_password': {
+      'en': 'Confirm Password',
+      'hi': 'पासवर्ड की पुष्टि करें',
+      'mr': 'पासवर्डची पुष्टी करा',
+    },
+    'farm_location_details': {
+      'en': 'Farm Location & Details',
+      'hi': 'खेत का स्थान एवं विवरण',
+      'mr': 'शेतीचे ठिकाण व तपशील',
+    },
+    'total_land_size': {
+      'en': 'Total Land Size (in Acres)',
+      'hi': 'कुल खेत का आकार (एकड़ में)',
+      'mr': 'एकूण शेतीचे क्षेत्र (एकर मध्ये)',
+    },
+    'crops_you_cultivate': {
+      'en': 'Crops You Cultivate',
+      'hi': 'आपकी उगाई जाने वाली फसलें',
+      'mr': 'तुम्ही पिकवणारी पिके',
+    },
+    'select_crops_desc': {
+      'en': 'Select crops grown on your farm (tap to toggle):',
+      'hi': 'अपने खेत में उगाई जाने वाली फसलें चुनें:',
+      'mr': 'तुमच्या शेतात पिकवली जाणारी पिके निवडा:',
+    },
+    'complete_farmer_reg': {
+      'en': 'Complete Farmer Registration',
+      'hi': 'किसान पंजीकरण पूरा करें',
+      'mr': 'शेतकरी नोंदणी पूर्ण करा',
+    },
+    'personal_business_details': {
+      'en': 'Personal & Business Details',
+      'hi': 'व्यक्तिगत एवं व्यापार विवरण',
+      'mr': 'वैयक्तिक व व्यवसाय तपशील',
+    },
+    'store_owner_name': {
+      'en': 'Full Name / Owner Name',
+      'hi': 'पूरा नाम / मालिक का नाम',
+      'mr': 'पूर्ण नाव / मालकाचे नाव',
+    },
+    'store_name_label': {
+      'en': 'Agri-Shop / Store Name',
+      'hi': 'कृषि केंद्र / दुकान का नाम',
+      'mr': 'कृषी केंद्र / दुकानाचे नाव',
+    },
+    'license_no_label': {
+      'en': 'Fertilizer/Seed License No.',
+      'hi': 'उर्वरक/बीज लाइसेंस नंबर',
+      'mr': 'खत/बियाणे परवाना क्रमांक',
+    },
+    'store_location_details': {
+      'en': 'Store Location Details',
+      'hi': 'दुकान का स्थान एवं पता',
+      'mr': 'दुकानाचा पत्ता व ठिकाण',
+    },
+    'complete_shop_address': {
+      'en': 'Complete Shop Address',
+      'hi': 'दुकान का पूरा पता',
+      'mr': 'दुकानाचा संपूर्ण पत्ता',
+    },
+    'security_password': {
+      'en': 'Security & Password',
+      'hi': 'सुरक्षा एवं पासवर्ड',
+      'mr': 'सुरक्षा आणि पासवर्ड',
+    },
+    'complete_shopkeeper_reg': {
+      'en': 'Complete Shopkeeper Registration',
+      'hi': 'दुकानदार पंजीकरण पूरा करें',
+      'mr': 'दुकानदार नोंदणी पूर्ण करा',
+    },
+    'market': {
+      'en': 'Market',
+      'hi': 'मंडी भाव',
+      'mr': 'बाजार भाव',
+    },
+    'history': {
+      'en': 'History',
+      'hi': 'इतिहास',
+      'mr': 'इतिहास',
+    },
+    'my_qr': {
+      'en': 'My QR',
+      'hi': 'मेरा QR',
+      'mr': 'माझा QR',
+    },
+    'namaste': {
+      'en': 'Namaste,',
+      'hi': 'नमस्ते,',
+      'mr': 'नमस्ते,',
+    },
+    'quick_progress': {
+      'en': 'Quick Progress',
+      'hi': 'त्वरित प्रगति',
+      'mr': 'द्रुत प्रगती',
+    },
+    'today_streak': {
+      'en': "Today's Streak",
+      'hi': 'दैनिक स्ट्रीक',
+      'mr': 'आजची स्ट्रीक',
+    },
+    'quizzes_done': {
+      'en': 'Quizzes Done',
+      'hi': 'पूर्ण क्विज़',
+      'mr': 'पूर्ण झालेल्या प्रश्नमंजुषा',
+    },
+    'tasks_pending': {
+      'en': 'Tasks Pending',
+      'hi': 'लंबित कार्य',
+      'mr': 'प्रलंबित कार्ये',
+    },
+    'real_life_tasks': {
+      'en': 'Real-Life Tasks & Rewards',
+      'hi': 'दैनिक कृषि कार्य एवं पुरस्कार',
+      'mr': 'प्रत्यक्ष शेती कामे आणि बक्षिसे',
+    },
+    'no_tasks_yet': {
+      'en': 'No tasks assigned yet',
+      'hi': 'अभी कोई कार्य नहीं सौंपा गया है',
+      'mr': 'अद्याप कोणतीही कार्ये नियुक्त केलेली नाहीत',
+    },
+    'admin_will_assign': {
+      'en': 'Admin will assign tasks for your crops soon',
+      'hi': 'अधिकारी जल्द ही आपकी फसलों के लिए कार्य सौंपेंगे',
+      'mr': 'अधिकारी लवकरच आपल्या पिकांसाठी कार्ये नियुक्त करतील',
+    },
+    'keep_it_up': {
+      'en': 'Keep it up! 🔥',
+      'hi': 'जारी रखें! 🔥',
+      'mr': 'असेच सुरू ठेवा! 🔥',
+    },
+    'start_streak': {
+      'en': 'Start your streak!',
+      'hi': 'अपनी स्ट्रीक शुरू करें!',
+      'mr': 'तुमची स्ट्रीक सुरू करा!',
+    },
+    'complete_to_earn': {
+      'en': 'Complete to earn coins',
+      'hi': 'कॉइन कमाने के लिए पूरा करें',
+      'mr': 'कॉइन्स मिळवण्यासाठी पूर्ण करा',
+    },
+    'complete_for_rewards': {
+      'en': 'Complete for rewards',
+      'hi': 'पुरस्कारों के लिए पूरा करें',
+      'mr': 'बक्षिसांसाठी पूर्ण करा',
+    },
+    'buy': {
+      'en': 'Buy',
+      'hi': 'खरीदें',
+      'mr': 'खरेदी करा',
+    },
+    'discount': {
+      'en': 'Discount',
+      'hi': 'छूट',
+      'mr': 'सवलत',
+    },
+    'pay': {
+      'en': 'Pay',
+      'hi': 'भुगतान',
+      'mr': 'भरा',
+    },
+    'coins': {
+      'en': 'Coins',
+      'hi': 'कॉइन्स',
+      'mr': 'कॉइन्स',
+    },
+    'days': {
+      'en': 'Days',
+      'hi': 'दिन',
+      'mr': 'दिवस',
     },
   };
 

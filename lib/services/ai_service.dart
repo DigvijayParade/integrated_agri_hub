@@ -152,8 +152,8 @@ Task Details:
 
 Verification Criteria:
 1. AUTHENTICITY: Is this a genuine real-world farm/field photo (NOT a computer screen, cartoon, animal meme, indoor selfie, or unrelated object)?
-2. RELEVANCE: Does the photo depict an agricultural activity consistent with "$taskTitle" and "$crop" (e.g., spraying organic pesticides/neem oil, weeding, soil preparation, composting/fertilizer application, mulching, drip irrigation, pruning, harvesting)?
-3. REASONABLE BENEFIT OF THE DOUBT: In rural conditions, farmers take photos with varying camera qualities. If it visibly shows a field, crop, farm equipment, fertilizer bag, spraying activity, or farming effort related to the task, approve it.
+2. RELEVANCE: Does the photo depict an agricultural or livestock activity consistent with "$taskTitle" and "$crop" (e.g., feeding cows/buffaloes/cattle with grass or fodder, watering crops/vegetables/plants, irrigation check, cattle shed cleaning, weeding, soil preparation, applying cow dung manure/fertilizer, mulching, pruning, harvesting)?
+3. REASONABLE BENEFIT OF THE DOUBT: In rural conditions, farmers take photos with varying camera qualities. If it visibly shows a field, crop, farm animals (cows/buffaloes), livestock feed, watering activity, farm equipment, fertilizer bag, spraying activity, or farming effort related to the task, approve it.
 
 You MUST reply ONLY with valid JSON in this exact structure:
 ```json

@@ -14,7 +14,9 @@ service cloud.firestore {
     
     // Check if the user is a shopkeeper
     function isShopkeeper() {
-      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'shopkeeper';
+      let inUsers = exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'shopkeeper';
+      let inShopkeepers = exists(/databases/$(database)/documents/shopkeepers/$(request.auth.uid)) && get(/databases/$(database)/documents/shopkeepers/$(request.auth.uid)).data.role == 'shopkeeper';
+      return isAuth() && (inUsers || inShopkeepers);
     }
 
     match /users/{userId} {

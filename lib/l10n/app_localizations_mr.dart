@@ -9,10 +9,10 @@ class AppLocalizationsMr extends AppLocalizations {
   AppLocalizationsMr([String locale = 'mr']) : super(locale);
 
   @override
-  String get appTitle => 'इंटिग्रेटेड ॲग्री हब';
+  String get appTitle => 'कृषिवेद';
 
   @override
-  String get welcomeTitle => 'इंटिग्रेटेड ॲग्री हब मध्ये आपले स्वागत आहे';
+  String get welcomeTitle => 'कृषिवेद मध्ये आपले स्वागत आहे';
 
   @override
   String get welcomeSubtitle =>
@@ -73,7 +73,7 @@ class AppLocalizationsMr extends AppLocalizations {
   String get scan => 'स्कॅन करा';
 
   @override
-  String get appName => 'इंटिग्रेटेड ॲग्री हब';
+  String get appName => 'कृषिवेद';
 
   @override
   String get appTagline => 'विकासाची शेती, ज्ञानाची कापणी';

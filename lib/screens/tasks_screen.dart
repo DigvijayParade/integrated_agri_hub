@@ -30,28 +30,42 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  // Fallback static tasks if none published on Firebase
+  // Simple, realistic daily farm chores that any farmer can do daily
   final List<Map<String, dynamic>> _fallbackTasks = [
     {
-      'id': 'task_weed_01',
-      'title': 'Weed Management Proof',
-      'desc': 'Take a clear photo showing recent weeding done in your field.',
-      'reward': 200,
+      'id': 'task_feed_cattle_01',
+      'title': 'Feeding Cattle (गायी-गुरांना चारा देणे)',
+      'desc': 'Take a clear photo feeding fresh green grass, dry fodder, or cattle feed to your cows or livestock.',
+      'reward': 50,
       'videoId': 'gH2QjG-07d0',
     },
     {
-      'id': 'task_irrigation_01',
-      'title': 'Irrigation Setup',
-      'desc': 'Upload a photo showing your current drip/sprinkler layout.',
-      'reward': 150,
+      'id': 'task_water_crop_01',
+      'title': 'Watering Crops (पिकांना पाणी देणे)',
+      'desc': 'Upload a photo watering your vegetable patch, fruit trees, or checking drip/furrow irrigation.',
+      'reward': 50,
       'videoId': 'nQYqY58L2K8',
     },
     {
-      'id': 'task_soil_01',
-      'title': 'Soil Testing Report',
-      'desc': 'Snap a photo of a recent soil health card or lab report.',
-      'reward': 300,
+      'id': 'task_crop_inspect_01',
+      'title': 'Daily Field Round (पिकांची पाहणी)',
+      'desc': 'Take a close-up photo inspecting crop leaves, flowering, or field health during your morning round.',
+      'reward': 40,
       'videoId': '2N3jH720WfE',
+    },
+    {
+      'id': 'task_shed_clean_01',
+      'title': 'Cattle Shed Cleaning (गोठा स्वच्छता)',
+      'desc': 'Take a photo showing your cleaned cattle shed or well-maintained dairy animal shelter.',
+      'reward': 50,
+      'videoId': 'gH2QjG-07d0',
+    },
+    {
+      'id': 'task_organic_manure_01',
+      'title': 'Applying Organic Manure (शेणखत/कंपोस्ट देणे)',
+      'desc': 'Snap a photo adding cow-dung manure, vermicompost, or mulch around your crop roots.',
+      'reward': 60,
+      'videoId': 'nQYqY58L2K8',
     },
   ];
 

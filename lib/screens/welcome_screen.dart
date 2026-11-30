@@ -65,9 +65,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    if (hour < 12) return TranslationService.tr('good_morning');
+    if (hour < 17) return TranslationService.tr('good_afternoon');
+    return TranslationService.tr('good_evening');
   }
 
   String get _greetingEmoji {
@@ -178,22 +178,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
               child: const Icon(Icons.account_balance, color: Color(0xFF1E3A8A)),
             ),
             const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Govt Admin Portal',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E3A8A),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    TranslationService.tr('govt_admin_login'),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E3A8A),
+                    ),
                   ),
-                ),
-                Text(
-                  'Official Access Desk',
-                  style: TextStyle(fontSize: 11, color: Colors.black54),
-                ),
-              ],
+                  Text(
+                    TranslationService.tr('official_portal'),
+                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -201,15 +203,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Enter Government Agricultural Officer credentials:',
-              style: TextStyle(fontSize: 13, color: Colors.black87),
+            Text(
+              TranslationService.tr('enter_govt_credentials'),
+              style: const TextStyle(fontSize: 13, color: Colors.black87),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: emailController,
               decoration: InputDecoration(
-                labelText: 'Officer Email / ID',
+                labelText: TranslationService.tr('officer_id_email'),
                 prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF1E3A8A)),
                 filled: true,
                 fillColor: Colors.grey.shade50,
@@ -221,7 +223,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
               controller: passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                labelText: 'Access Key',
+                labelText: TranslationService.tr('password'),
                 prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF1E3A8A)),
                 filled: true,
                 fillColor: Colors.grey.shade50,
@@ -233,7 +235,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(TranslationService.tr('cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -296,7 +298,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                 );
               }
             },
-            child: const Text('Login to Portal', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(TranslationService.tr('login_to_portal'), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -370,7 +372,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12.0),
                         child: Text(
-                          'KrishiVed • Digital India Initiative',
+                          TranslationService.tr('digital_india_initiative'),
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.white.withValues(alpha: 0.55),
@@ -448,9 +450,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Text(
-                  'KrishiVed',
-                  style: TextStyle(
+                Text(
+                  TranslationService.tr('app_name'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -1030,9 +1032,9 @@ class _LoginOverlayState extends State<_LoginOverlay> {
                       MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
                     );
                   },
-                  child: const Text(
-                    'Don\'t have an account? Register Now',
-                    style: TextStyle(color: _kPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+                  child: Text(
+                    TranslationService.tr('dont_have_account_register'),
+                    style: const TextStyle(color: _kPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:integrated_agri_hub/services/firebase_auth_service.dart';
 import 'package:integrated_agri_hub/screens/shopkeeper_home_screen.dart';
+import 'package:integrated_agri_hub/services/translation_service.dart';
 
 class ShopkeeperSignupScreen extends StatefulWidget {
   const ShopkeeperSignupScreen({super.key});
@@ -120,228 +121,239 @@ class _ShopkeeperSignupScreenState extends State<ShopkeeperSignupScreen> with Si
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ── 1. BACKGROUND IMAGE ─────────────────────────────────────────
-          Image.asset(
-            'assets/images/welcome_bg.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(color: const Color(0xFF0B253F)),
-          ),
-
-          // ── 2. SUBTLE BLUE ATMOSPHERIC OVERLAY ──────────────────────────
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF0B253F).withValues(alpha: 0.85),
-                  const Color(0xFF0E304F).withValues(alpha: 0.65),
-                  const Color(0xFF061524).withValues(alpha: 0.92),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        return Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // ── 1. BACKGROUND IMAGE ─────────────────────────────────────────
+              Image.asset(
+                'assets/images/welcome_bg.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(color: const Color(0xFF0B253F)),
               ),
-            ),
-          ),
 
-          // ── 3. FORM CONTENT ─────────────────────────────────────────────
-          SafeArea(
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: Column(
-                children: [
-                  // App Bar
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0B2135).withValues(alpha: 0.6),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                            ),
-                            child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Shopkeeper Registration',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
+              // ── 2. SUBTLE BLUE ATMOSPHERIC OVERLAY ──────────────────────────
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF0B253F).withValues(alpha: 0.85),
+                      const Color(0xFF0E304F).withValues(alpha: 0.65),
+                      const Color(0xFF061524).withValues(alpha: 0.92),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                   ),
+                ),
+              ),
 
-                  Expanded(
-                    child: Form(
-                      key: _formKey,
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
-                        child: SlideTransition(
-                          position: _slideAnim,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Personal & Business Details
-                              _buildGlassCard(
-                                title: 'Personal & Business Details',
-                                icon: Icons.storefront_rounded,
-                                children: [
-                                  TextFormField(
-                                    controller: _nameController,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Full Name / Owner Name', Icons.person_outline),
-                                    validator: (v) => v == null || v.isEmpty ? 'Enter your full name' : null,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _emailController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Email Address', Icons.email_outlined),
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) return 'Enter email';
-                                      if (!RegExp(r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]+\.[a-zA-Z]+").hasMatch(v.trim())) return 'Enter a valid email address';
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _shopIdController,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Agri-Shop / Store Name', Icons.store_mall_directory_outlined),
-                                    validator: (v) => v == null || v.isEmpty ? 'Enter shop name' : null,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _shopLicenseController,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Fertilizer/Seed License No.', Icons.verified_outlined),
-                                    validator: (v) => v == null || v.isEmpty ? 'Enter license number' : null,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-
-                              _buildGlassCard(
-                                title: 'Store Location Details',
-                                icon: Icons.pin_drop_rounded,
-                                children: [
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _selectedState,
-                                    dropdownColor: const Color(0xFF0F263E),
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('State', Icons.map_outlined),
-                                    items: _states.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                    onChanged: (val) => setState(() => _selectedState = val),
-                                    validator: (v) => v == null ? 'Select state' : null,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _shopAddressController,
-                                    maxLines: 2,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Complete Shop Address', Icons.location_on_outlined),
-                                    validator: (v) => v == null || v.isEmpty ? 'Enter complete shop address' : null,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-
-                              // Security & Password
-                              _buildGlassCard(
-                                title: 'Security & Password',
-                                icon: Icons.security_rounded,
-                                children: [
-                                  TextFormField(
-                                    controller: _passwordController,
-                                    obscureText: !_isPasswordVisible,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Password', Icons.lock_outline).copyWith(
-                                      suffixIcon: IconButton(
-                                        icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF94A3B8)),
-                                        onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
-                                      ),
-                                    ),
-                                    validator: (v) => v == null || v.length < 6 ? 'Min 6 characters' : null,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _confirmPasswordController,
-                                    obscureText: !_isConfirmPasswordVisible,
-                                    style: const TextStyle(color: Colors.white),
-                                    decoration: _buildInputDecoration('Confirm Password', Icons.lock_clock_outlined).copyWith(
-                                      suffixIcon: IconButton(
-                                        icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF94A3B8)),
-                                        onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
-                                      ),
-                                    ),
-                                    validator: (v) {
-                                      if (v == null || v.isEmpty) return 'Confirm password';
-                                      if (v != _passwordController.text) return 'Passwords do not match';
-                                      return null;
-                                    },
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-
-                              // Submit Button
-                              Container(
-                                height: 54,
+              // ── 3. FORM CONTENT ─────────────────────────────────────────────
+              SafeArea(
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: Column(
+                    children: [
+                      // App Bar
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              icon: Container(
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF0D9488).withValues(alpha: 0.5),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
+                                  color: const Color(0xFF0B2135).withValues(alpha: 0.6),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                                 ),
-                                child: ElevatedButton(
-                                  onPressed: _isLoading ? null : _submit,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0D9488),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                  ),
-                                  child: _isLoading
-                                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
-                                      : const Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.storefront_rounded, size: 20),
-                                            SizedBox(width: 10),
-                                            Text('Complete Shopkeeper Registration', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                                          ],
-                                        ),
-                                ),
+                                child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
                               ),
-                              const SizedBox(height: 20),
-                            ],
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                TranslationService.tr('shopkeeper_registration'),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Expanded(
+                        child: Form(
+                          key: _formKey,
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
+                            child: SlideTransition(
+                              position: _slideAnim,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Personal & Business Details
+                                  _buildGlassCard(
+                                    title: TranslationService.tr('personal_business_details'),
+                                    icon: Icons.storefront_rounded,
+                                    children: [
+                                      TextFormField(
+                                        controller: _nameController,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('store_owner_name'), Icons.person_outline),
+                                        validator: (v) => v == null || v.isEmpty ? 'Enter your full name' : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _emailController,
+                                        keyboardType: TextInputType.emailAddress,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('email'), Icons.email_outlined),
+                                        validator: (v) {
+                                          if (v == null || v.trim().isEmpty) return 'Enter email';
+                                          if (!RegExp(r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]+\.[a-zA-Z]+").hasMatch(v.trim())) return 'Enter a valid email address';
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _shopIdController,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('store_name_label'), Icons.store_mall_directory_outlined),
+                                        validator: (v) => v == null || v.isEmpty ? 'Enter shop name' : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _shopLicenseController,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('license_no_label'), Icons.verified_outlined),
+                                        validator: (v) => v == null || v.isEmpty ? 'Enter license number' : null,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+
+                                  _buildGlassCard(
+                                    title: TranslationService.tr('store_location_details'),
+                                    icon: Icons.pin_drop_rounded,
+                                    children: [
+                                      DropdownButtonFormField<String>(
+                                        initialValue: _selectedState,
+                                        dropdownColor: const Color(0xFF0F263E),
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('state'), Icons.map_outlined),
+                                        items: _states.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                                        onChanged: (val) => setState(() => _selectedState = val),
+                                        validator: (v) => v == null ? 'Select state' : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _shopAddressController,
+                                        maxLines: 2,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('complete_shop_address'), Icons.location_on_outlined),
+                                        validator: (v) => v == null || v.isEmpty ? 'Enter complete shop address' : null,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+
+                                  // Security & Password
+                                  _buildGlassCard(
+                                    title: TranslationService.tr('security_password'),
+                                    icon: Icons.security_rounded,
+                                    children: [
+                                      TextFormField(
+                                        controller: _passwordController,
+                                        obscureText: !_isPasswordVisible,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('password'), Icons.lock_outline).copyWith(
+                                          suffixIcon: IconButton(
+                                            icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF94A3B8)),
+                                            onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                                          ),
+                                        ),
+                                        validator: (v) => v == null || v.length < 6 ? 'Min 6 characters' : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _confirmPasswordController,
+                                        obscureText: !_isConfirmPasswordVisible,
+                                        style: const TextStyle(color: Colors.white),
+                                        decoration: _buildInputDecoration(TranslationService.tr('confirm_password'), Icons.lock_clock_outlined).copyWith(
+                                          suffixIcon: IconButton(
+                                            icon: Icon(_isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF94A3B8)),
+                                            onPressed: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
+                                          ),
+                                        ),
+                                        validator: (v) {
+                                          if (v == null || v.isEmpty) return 'Confirm password';
+                                          if (v != _passwordController.text) return 'Passwords do not match';
+                                          return null;
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  // Submit Button
+                                  Container(
+                                    height: 54,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF0D9488).withValues(alpha: 0.5),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ElevatedButton(
+                                      onPressed: _isLoading ? null : _submit,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF0D9488),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                      ),
+                                      child: _isLoading
+                                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                                          : Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(Icons.storefront_rounded, size: 20),
+                                                const SizedBox(width: 10),
+                                                Text(
+                                                  TranslationService.tr('complete_shopkeeper_reg'),
+                                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                                ),
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

@@ -4,7 +4,6 @@ import 'package:integrated_agri_hub/screens/farmer_signup_screen.dart';
 import 'package:integrated_agri_hub/screens/shopkeeper_signup_screen.dart';
 import 'package:integrated_agri_hub/screens/admin_home_screen.dart';
 import 'package:integrated_agri_hub/services/translation_service.dart';
-import 'package:integrated_agri_hub/l10n/app_localizations.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
@@ -73,22 +72,24 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
               child: const Icon(Icons.account_balance, color: Color(0xFF93C5FD), size: 24),
             ),
             const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Govt Admin Login',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    TranslationService.tr('govt_admin_login'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  'Official Access Portal',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
-                ),
-              ],
+                  Text(
+                    TranslationService.tr('official_portal'),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -96,16 +97,16 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Enter Government Agricultural Officer credentials:',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFFCBD5E1)),
+            Text(
+              TranslationService.tr('enter_govt_credentials'),
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFFCBD5E1)),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: emailController,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Admin Officer ID / Email',
+                labelText: TranslationService.tr('officer_id_email'),
                 labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
                 prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF60A5FA)),
                 filled: true,
@@ -119,7 +120,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
               obscureText: true,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Password',
+                labelText: TranslationService.tr('password'),
                 labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
                 prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF60A5FA)),
                 filled: true,
@@ -132,7 +133,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF94A3B8))),
+            child: Text(TranslationService.tr('cancel'), style: const TextStyle(color: Color(0xFF94A3B8))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -160,7 +161,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                 );
               }
             },
-            child: const Text('Login to Portal', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(TranslationService.tr('login_to_portal'), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -169,229 +170,228 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // ── 1. BACKGROUND IMAGE ─────────────────────────────────────────
-          Image.asset(
-            'assets/images/welcome_bg.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                decoration: const BoxDecoration(
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        return Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // ── 1. BACKGROUND IMAGE ─────────────────────────────────────────
+              Image.asset(
+                'assets/images/welcome_bg.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF0F304E), Color(0xFF1E5235)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              // ── 2. SUBTLE BLUE ATMOSPHERIC OVERLAY ──────────────────────────
+              Container(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF0F304E), Color(0xFF1E5235)],
+                    colors: [
+                      const Color(0xFF0B253F).withValues(alpha: 0.80),
+                      const Color(0xFF0F3556).withValues(alpha: 0.48),
+                      const Color(0xFF081C30).withValues(alpha: 0.88),
+                    ],
+                    stops: const [0.0, 0.45, 0.90],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
                 ),
-              );
-            },
-          ),
-
-          // ── 2. SUBTLE BLUE ATMOSPHERIC OVERLAY ──────────────────────────
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF0B253F).withValues(alpha: 0.80),
-                  const Color(0xFF0F3556).withValues(alpha: 0.48),
-                  const Color(0xFF081C30).withValues(alpha: 0.88),
-                ],
-                stops: const [0.0, 0.45, 0.90],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
               ),
-            ),
-          ),
 
-          // ── 3. MAIN CONTENT ─────────────────────────────────────────────
-          SafeArea(
-            child: FadeTransition(
-              opacity: _fadeAnim,
-              child: Column(
-                children: [
-                  // App Bar / Top Navigation
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          icon: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0B2135).withValues(alpha: 0.6),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                            ),
-                            child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Integrated Agri Hub',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.verified_user_rounded, color: Color(0xFFF9A825), size: 14),
-                              SizedBox(width: 4),
-                              Text('Register', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                      child: SlideTransition(
-                        position: _slideAnim,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+              // ── 3. MAIN CONTENT ─────────────────────────────────────────────
+              SafeArea(
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: Column(
+                    children: [
+                      // App Bar / Top Navigation
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
                           children: [
-                            const SizedBox(height: 8),
-                            // Animated Title Header
-                            Center(
-                              child: ScaleTransition(
-                                scale: _pulseAnim,
-                                child: Container(
-                                  width: 60,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [Color(0xFF2E7D32), Color(0xFF1E3A8A)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF2E7D32).withValues(alpha: 0.4),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
-                                  ),
-                                  child: const Center(
-                                    child: Icon(Icons.person_add_alt_1_rounded, color: Colors.white, size: 30),
-                                  ),
+                            IconButton(
+                              icon: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0B2135).withValues(alpha: 0.6),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                                 ),
+                                child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                              ),
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                TranslationService.tr('app_name'),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const SizedBox(height: 14),
-                            Text(
-                              AppLocalizations.of(context)?.selectRole ?? 'Select Your Role',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                letterSpacing: -0.3,
-                                shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.verified_user_rounded, color: Color(0xFFF9A825), size: 14),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    TranslationService.tr('register'),
+                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Choose your account type to access personalized tools',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            // 1. FARMER ROLE CARD
-                            _buildRoleCard(
-                              title: AppLocalizations.of(context)?.farmer ?? 'Farmer',
-                              subtitle: TranslationService().currentLanguage == AppLanguage.hindi
-                                  ? 'फसल प्रबंधन, लाइव मंडी भाव, AI डॉक्टर और ग्रीन कॉइन्स'
-                                  : TranslationService().currentLanguage == AppLanguage.marathi
-                                      ? 'पीक व्यवस्थापन, थेट बाजार भाव, AI डॉक्टर आणि ग्रीन कॉइन्स'
-                                      : 'AI Crop Doctor, Live Mandi Prices, Weather & Green Rewards',
-                              badgeText: 'Most Popular',
-                              emoji: '🌾',
-                              icon: Icons.eco_rounded,
-                              gradientColors: [const Color(0xFF2E7D32), const Color(0xFF1B5E20)],
-                              accentColor: const Color(0xFF4ADE80),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (context) => const FarmerSignupScreen()),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            // 2. SHOPKEEPER ROLE CARD
-                            _buildRoleCard(
-                              title: AppLocalizations.of(context)?.shopkeeper ?? 'Shopkeeper',
-                              subtitle: TranslationService().currentLanguage == AppLanguage.hindi
-                                  ? 'कृषि दुकान प्रबंधन, डिजिटल QR कोड और त्वरित भुगतान'
-                                  : TranslationService().currentLanguage == AppLanguage.marathi
-                                      ? 'कृषी दुकान व्यवस्थापन, डिजिटल QR कोड आणि त्वरित व्यवहार'
-                                      : 'Generate Sales QR, Verify Farmer Proofs & Inventory',
-                              badgeText: 'Agri Business',
-                              emoji: '🏪',
-                              icon: Icons.storefront_rounded,
-                              gradientColors: [const Color(0xFF0F766E), const Color(0xFF115E59)],
-                              accentColor: const Color(0xFF2DD4BF),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (context) => const ShopkeeperSignupScreen()),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            // 3. ADMIN PORTAL CARD
-                            _buildRoleCard(
-                              title: AppLocalizations.of(context)?.admin ?? 'Admin',
-                              subtitle: TranslationService().currentLanguage == AppLanguage.hindi
-                                  ? 'शासकीय कृषि अधिकारी एवं बाज़ार प्रबंधन'
-                                  : TranslationService().currentLanguage == AppLanguage.marathi
-                                      ? 'शासकीय कृषी अधिकारी आणि बाजार व्यवस्थापन'
-                                      : 'Govt Agricultural Officer Portal & Policy Controls',
-                              badgeText: 'Official',
-                              emoji: '🏛️',
-                              icon: Icons.account_balance_rounded,
-                              gradientColors: [const Color(0xFF1E3A8A), const Color(0xFF1E293B)],
-                              accentColor: const Color(0xFF60A5FA),
-                              onTap: () => _showAdminLoginDialog(context),
-                            ),
-                            const SizedBox(height: 24),
                           ],
                         ),
                       ),
-                    ),
+
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                          child: SlideTransition(
+                            position: _slideAnim,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: 8),
+                                // Animated Title Header
+                                Center(
+                                  child: ScaleTransition(
+                                    scale: _pulseAnim,
+                                    child: Container(
+                                      width: 60,
+                                      height: 60,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [Color(0xFF2E7D32), Color(0xFF1E3A8A)],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF2E7D32).withValues(alpha: 0.4),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
+                                      ),
+                                      child: const Center(
+                                        child: Icon(Icons.person_add_alt_1_rounded, color: Colors.white, size: 30),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  TranslationService.tr('select_role'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    letterSpacing: -0.3,
+                                    shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  TranslationService.tr('choose_account_type'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+
+                                // 1. FARMER ROLE CARD
+                                _buildRoleCard(
+                                  title: TranslationService.tr('farmer'),
+                                  subtitle: TranslationService.tr('farmer_desc'),
+                                  badgeText: TranslationService.tr('most_popular'),
+                                  emoji: '🌾',
+                                  icon: Icons.eco_rounded,
+                                  gradientColors: [const Color(0xFF2E7D32), const Color(0xFF1B5E20)],
+                                  accentColor: const Color(0xFF4ADE80),
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (context) => const FarmerSignupScreen()),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+
+                                // 2. SHOPKEEPER ROLE CARD
+                                _buildRoleCard(
+                                  title: TranslationService.tr('shopkeeper'),
+                                  subtitle: TranslationService.tr('shopkeeper_desc'),
+                                  badgeText: TranslationService.tr('agri_business'),
+                                  emoji: '🏪',
+                                  icon: Icons.storefront_rounded,
+                                  gradientColors: [const Color(0xFF0F766E), const Color(0xFF115E59)],
+                                  accentColor: const Color(0xFF2DD4BF),
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (context) => const ShopkeeperSignupScreen()),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+
+                                // 3. ADMIN PORTAL CARD
+                                _buildRoleCard(
+                                  title: TranslationService.tr('admin'),
+                                  subtitle: TranslationService.tr('admin_desc'),
+                                  badgeText: TranslationService.tr('official'),
+                                  emoji: '🏛️',
+                                  icon: Icons.account_balance_rounded,
+                                  gradientColors: [const Color(0xFF1E3A8A), const Color(0xFF1E293B)],
+                                  accentColor: const Color(0xFF60A5FA),
+                                  onTap: () => _showAdminLoginDialog(context),
+                                ),
+                                const SizedBox(height: 24),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -466,7 +466,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 title,
@@ -477,7 +480,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                                   letterSpacing: -0.2,
                                 ),
                               ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(

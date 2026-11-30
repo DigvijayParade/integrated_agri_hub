@@ -106,10 +106,10 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildNavItem(Icons.home_outlined, Icons.home, 'Home', 0),
-                  _buildNavItem(Icons.storefront_outlined, Icons.storefront, 'Market', 1),
-                  _buildNavItem(Icons.history_outlined, Icons.history, 'History', 2),
-                  _buildNavItem(Icons.qr_code_outlined, Icons.qr_code, 'My QR', 3),
+                  _buildNavItem(Icons.home_outlined, Icons.home, TranslationService.tr('home'), 0),
+                  _buildNavItem(Icons.storefront_outlined, Icons.storefront, TranslationService.tr('market'), 1),
+                  _buildNavItem(Icons.history_outlined, Icons.history, TranslationService.tr('history'), 2),
+                  _buildNavItem(Icons.qr_code_outlined, Icons.qr_code, TranslationService.tr('my_qr'), 3),
                 ],
               ),
             ),
@@ -163,7 +163,7 @@ class _HomeView extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Welcome back,', style: TextStyle(fontSize: 14, color: Colors.black54)),
+                    Text(TranslationService.tr('welcome_back'), style: const TextStyle(fontSize: 14, color: Colors.black54)),
                     const SizedBox(height: 2),
                     Text('$shopName \u{1F4C8}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
                   ],
@@ -179,9 +179,9 @@ class _HomeView extends StatelessWidget {
             // Metrics
             Row(
               children: [
-                Expanded(child: _metricCard('Today\'s Sales', '₹ ${todaySales.toStringAsFixed(0)}', Icons.trending_up, Colors.orange)),
+                Expanded(child: _metricCard(TranslationService.tr('today_sales'), '₹ ${todaySales.toStringAsFixed(0)}', Icons.trending_up, Colors.orange)),
                 const SizedBox(width: 12),
-                Expanded(child: _metricCard('Total Green Coins', '$greenCoins 🌿', Icons.eco, _kGreen)),
+                Expanded(child: _metricCard(TranslationService.tr('green_coins'), '$greenCoins 🌿', Icons.eco, _kGreen)),
               ],
             ),
           ],
@@ -264,6 +264,37 @@ class _MarketViewState extends State<_MarketView> {
     }
   }
 
+  void _showDiscountDialog(String prodId, String prodName, int currentDiscount) {
+    final TextEditingController discountCtrl = TextEditingController(text: currentDiscount.toString());
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Set Discount for $prodName'),
+        content: TextField(
+          controller: discountCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Discount % (0-60)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              int val = int.tryParse(discountCtrl.text) ?? 0;
+              if (val < 0) val = 0;
+              if (val > 60) val = 60;
+              _updateDiscount(prodId, val.toDouble());
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _updateDiscount(String prodId, double val) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
@@ -273,18 +304,18 @@ class _MarketViewState extends State<_MarketView> {
       _discounts[prodId] = newDiscount;
     });
 
-    final invRef = FirebaseFirestore.instance.collection('shopkeeper_inventory');
-    final qSnap = await invRef.where('shopkeeper_id', isEqualTo: uid).where('product_id', isEqualTo: prodId).get();
-    
-    if (qSnap.docs.isNotEmpty) {
-      await invRef.doc(qSnap.docs.first.id).update({'discountPercent': newDiscount});
-    } else {
-      await invRef.add({
+    try {
+      final invRef = FirebaseFirestore.instance.collection('shopkeeper_inventory').doc('${uid}_$prodId');
+      await invRef.set({
         'shopkeeper_id': uid,
         'product_id': prodId,
         'discountPercent': newDiscount,
         'stock_quantity': 100, // default
-      });
+      }, SetOptions(merge: true));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving discount: $e')));
+      }
     }
   }
 
@@ -315,44 +346,37 @@ class _MarketViewState extends State<_MarketView> {
                 final price = prod['price'] as num;
                 final discountAmt = (price * discount / 100).toStringAsFixed(0);
                 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white, borderRadius: BorderRadius.circular(16),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(child: Text(prod['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _kDarkGreen))),
-                          Text('₹ $price', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Accept up to $discount% in Green Coins (Save ₹ $discountAmt)', style: const TextStyle(color: _kGreen, fontSize: 12, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Text('0%'),
-                          Expanded(
-                            child: Slider(
-                              value: discount.toDouble(),
-                              min: 0,
-                              max: 60,
-                              divisions: 60,
-                              activeColor: _kGreen,
-                              label: '$discount%',
-                              onChanged: (val) => _updateDiscount(prodId, val),
-                            ),
-                          ),
-                          const Text('60%'),
-                        ],
-                      )
-                    ],
+                return GestureDetector(
+                  onTap: () => _showDiscountDialog(prodId, prod['name'], discount),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white, borderRadius: BorderRadius.circular(16),
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: Text(prod['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _kDarkGreen))),
+                            Text('₹ $price', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Accept up to $discount% in Green Coins (Save ₹ $discountAmt)', style: const TextStyle(color: _kGreen, fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Icon(Icons.edit, size: 14, color: Colors.black54),
+                            const SizedBox(width: 4),
+                            const Text('Tap to set discount', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
