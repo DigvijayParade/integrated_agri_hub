@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/quiz.dart';
 import '../services/ai_service.dart';
 import '../services/user_service.dart';
+import '../services/translation_service.dart';
 
 class QuizScreen extends StatefulWidget {
   final String cropName;
@@ -39,7 +40,7 @@ class _QuizScreenState extends State<QuizScreen> {
       );
       if (quiz != null && mounted) {
         setState(() {
-          _activeQuiz = quiz;
+          _activeQuiz = quiz.shuffled();
           _state = QuizState.active;
         });
       } else if (mounted) {
@@ -160,11 +161,11 @@ class _QuizScreenState extends State<QuizScreen> {
           const CircularProgressIndicator(color: Color(0xFF4A7C59)),
           const SizedBox(height: 24),
           Text(
-            'Generating AI Quiz for ${widget.cropName}...',
+            '${TranslationService.tr('generating_ai_quiz')} (${widget.cropName})...',
             style: const TextStyle(fontSize: 16, color: Color(0xFF2A5934), fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text('Analyzing today\'s lesson...', style: TextStyle(color: Colors.black54)),
+          Text(TranslationService.tr('analyzing_lesson'), style: const TextStyle(color: Colors.black54)),
         ],
       ),
     );
@@ -245,7 +246,7 @@ class _QuizScreenState extends State<QuizScreen> {
               child: ElevatedButton(
                 onPressed: _selectedAnswerIndex == null ? null : _submitAnswer,
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4A7C59), disabledBackgroundColor: Colors.grey.shade300, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                child: const Text('Next', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text(TranslationService.tr('next'), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -270,9 +271,9 @@ class _QuizScreenState extends State<QuizScreen> {
                 child: const Icon(Icons.emoji_events, size: 80, color: Color(0xFFD4AF37)),
               ),
               const SizedBox(height: 32),
-              const Text('Quiz Completed!', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFF2A5934))),
+              Text(TranslationService.tr('quiz_completed'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFF2A5934))),
               const SizedBox(height: 16),
-              Text('You scored $_score out of $maxScore', style: const TextStyle(fontSize: 18, color: Colors.black87)),
+              Text('$_score / $maxScore', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
               const SizedBox(height: 24),
               if (reward > 0)
                 Container(
@@ -282,7 +283,7 @@ class _QuizScreenState extends State<QuizScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('\u{1FAA9}', style: TextStyle(fontSize: 24)), const SizedBox(width: 8),
-                      Text('+${reward.toInt()} Green Coins Earned!', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFB8860B))),
+                      Text('+${reward.toInt()} ${TranslationService.tr('green_coins')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFB8860B))),
                     ],
                   ),
                 ),
@@ -292,7 +293,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4A7C59), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: const Text('Back to Education', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(TranslationService.tr('back_to_education'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],

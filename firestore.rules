@@ -21,7 +21,12 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isAuth();
-      allow write: if request.auth.uid == userId || isAdmin();
+      allow create, delete: if request.auth.uid == userId || isAdmin();
+      allow update: if request.auth.uid == userId || isAdmin() || (
+        isAuth() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenCoinsReceived', 'todaySales']) &&
+        request.resource.data.get('greenCoinsReceived', 0) >= resource.data.get('greenCoinsReceived', 0)
+      );
     }
 
     match /farmers/{farmerId} {
@@ -43,7 +48,12 @@ service cloud.firestore {
 
     match /shopkeepers/{shopId} {
       allow read: if isAuth();
-      allow write: if request.auth.uid == shopId || isAdmin();
+      allow create, delete: if request.auth.uid == shopId || isAdmin();
+      allow update: if request.auth.uid == shopId || isAdmin() || (
+        isAuth() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['greenCoinsReceived', 'todaySales']) &&
+        request.resource.data.get('greenCoinsReceived', 0) >= resource.data.get('greenCoinsReceived', 0)
+      );
     }
     
     match /admins/{adminId} {

@@ -1,5 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:integrated_agri_hub/screens/farmer_signup_screen.dart';
 import 'package:integrated_agri_hub/screens/shopkeeper_signup_screen.dart';
 import 'package:integrated_agri_hub/screens/admin_home_screen.dart';
@@ -142,16 +144,47 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            onPressed: () {
+            onPressed: () async {
               final id = emailController.text.trim();
               final pwd = passwordController.text.trim();
               if ((id == 'admin@agrihub.gov.in' || id.toLowerCase().contains('admin') || id == 'GOV-ADMIN') &&
                   pwd == 'admin123') {
-                Navigator.pop(context);
-                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
-                  (route) => false,
-                );
+                try {
+                  UserCredential userCred;
+                  try {
+                    userCred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+                      email: 'admin@agrihub.gov.in',
+                      password: 'admin123',
+                    );
+                  } on FirebaseAuthException catch (e) {
+                    if (e.code == 'user-not-found' || e.code == 'invalid-credential' || e.code == 'wrong-password') {
+                      userCred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+                        email: 'admin@agrihub.gov.in',
+                        password: 'admin123',
+                      );
+                    } else {
+                      rethrow;
+                    }
+                  }
+                  await FirebaseFirestore.instance.collection('users').doc(userCred.user!.uid).set({
+                    'role': 'admin',
+                    'email': 'admin@agrihub.gov.in',
+                    'createdAt': FieldValue.serverTimestamp(),
+                  });
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
+                      (route) => false,
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Admin Login Failed: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                }
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(

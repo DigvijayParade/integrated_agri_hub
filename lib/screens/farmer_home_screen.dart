@@ -175,7 +175,10 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
             );
           },
         );
-      case 1: return const _MarketView();
+      case 1: return _MarketView(
+          farmerState: _farmerState,
+          farmerDistrict: _farmerDistrict,
+        );
       case 2: return TasksScreen(
           completedTasks: _completedTasks,
           pendingTasks: _pendingTasks,
@@ -222,6 +225,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
             notchMargin: 10.0,
             elevation: 12,
             shadowColor: Colors.black26,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
                 children: [
                   Expanded(child: _buildNavItem(Icons.home_outlined, Icons.home, TranslationService.tr('dashboard'), 0)),
@@ -243,21 +247,23 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
       onTap: () => setState(() => _currentIndex = index),
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(sel ? activeIcon : icon, color: sel ? _kGreen : Colors.grey.shade400, size: 22),
-            const SizedBox(height: 3),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: sel ? _kGreen : Colors.grey.shade400,
-                    fontWeight: sel ? FontWeight.bold : FontWeight.w500,
-                    fontSize: 10)),
+            const SizedBox(height: 2),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: sel ? _kGreen : Colors.grey.shade400,
+                      fontWeight: sel ? FontWeight.bold : FontWeight.w500,
+                      fontSize: 10)),
+            ),
           ],
         ),
       ),
@@ -304,16 +310,22 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
         final productId = invData['product_id'];
         final discount = (invData['discountPercent'] as num?)?.toInt() ?? 0;
         final market = marketPrices[productId];
-        
+
         if (market != null && discount > 0) {
           final originalPrice = (market['currentPrice'] as num).toDouble();
-          final discountedPrice = originalPrice - (originalPrice * discount / 100);
+          // Green Coins redeem the discount portion (10 Coins = ₹1), capped to a realistic token range
+          final discountRupees = originalPrice * discount / 100;
+          final targetCoins = (discountRupees / 10).round().clamp(10, 250);
+          final coinsToPay = (_greenCoins > 0 && _greenCoins < targetCoins)
+              ? _greenCoins
+              : targetCoins;
+
           availableProducts.add({
             'product_id': productId,
             'cropName': market['cropName'],
             'original_price': originalPrice,
             'discount': discount,
-            'discounted_price': discountedPrice.toInt(),
+            'discounted_price': coinsToPay,
           });
         }
       }
@@ -363,7 +375,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
     final farmerUid = FirebaseAuth.instance.currentUser?.uid;
     if (farmerUid == null) return;
 
-    final coinsToDeduct = prod['discounted_price'] as int;
+    final requestedCoins = prod['discounted_price'] as int;
 
     showDialog(
       context: context,
@@ -373,7 +385,8 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
 
     try {
       final db = FirebaseFirestore.instance;
-      
+      int transferredCoins = requestedCoins;
+
       await db.runTransaction((transaction) async {
         var farmerDoc = await transaction.get(db.collection('farmers').doc(farmerUid));
         if (!farmerDoc.exists) {
@@ -382,7 +395,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
 
         var shopDoc = await transaction.get(db.collection('shopkeepers').doc(shopUid));
         if (!shopDoc.exists) {
-            shopDoc = await transaction.get(db.collection('users').doc(shopUid));
+          shopDoc = await transaction.get(db.collection('users').doc(shopUid));
         }
 
         if (!farmerDoc.exists) {
@@ -396,15 +409,17 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
         final int shopCoins = (shopDoc.data()?['greenCoinsReceived'] as num?)?.toInt() ?? 0;
         final double shopSales = (shopDoc.data()?['todaySales'] as num?)?.toDouble() ?? 0.0;
 
-        if (farmerCoins < coinsToDeduct) {
-          throw Exception("Insufficient Green Coins.");
+        if (farmerCoins <= 0) {
+          throw Exception("You have 0 Green Coins. Complete daily tasks or quizzes to earn coins.");
         }
 
-        transaction.update(farmerDoc.reference, {'greenCoins': farmerCoins - coinsToDeduct});
-        
+        transferredCoins = farmerCoins >= requestedCoins ? requestedCoins : farmerCoins;
+
+        transaction.update(farmerDoc.reference, {'greenCoins': farmerCoins - transferredCoins});
+
         transaction.update(shopDoc.reference, {
-          'greenCoinsReceived': shopCoins + coinsToDeduct,
-          'todaySales': shopSales + (coinsToDeduct * 0.1),
+          'greenCoinsReceived': shopCoins + transferredCoins,
+          'todaySales': shopSales + (transferredCoins * 0.1),
         });
 
         final txRef = db.collection('green_coin_transactions').doc();
@@ -413,23 +428,43 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
           'sender_name': farmerDoc.data()?['fullName'] ?? 'Farmer',
           'receiver_id': shopUid,
           'receiver_name': shopName,
-          'amount_coins': coinsToDeduct,
-          'equivalent_inr': coinsToDeduct * 0.1,
+          'amount_coins': transferredCoins,
+          'equivalent_inr': transferredCoins * 0.1,
           'transaction_type': 'purchase',
           'product_name': prod['cropName'],
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+
+        final farmerTxRef = db.collection('farmers').doc(farmerUid).collection('transactions').doc();
+        transaction.set(farmerTxRef, {
+          'name': 'Paid to $shopName (${prod['cropName']})',
+          'amount': '-$transferredCoins',
+          'credit': false,
+          'dt': DateTime.now().toIso8601String(),
           'timestamp': FieldValue.serverTimestamp(),
         });
       });
 
       if (!context.mounted) return;
-      Navigator.pop(context); // pop loading
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Purchase Successful!'), backgroundColor: Colors.green));
-      _logTransaction(-coinsToDeduct, 'Bought ${prod['cropName']} from $shopName');
-      
+      Navigator.of(context, rootNavigator: true).pop(); // pop loading
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Purchase Successful! Transferred $transferredCoins Green Coins to $shopName.'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _logTransaction(-transferredCoins, 'Bought ${prod['cropName']} from $shopName');
     } catch (e) {
       if (!context.mounted) return;
-      Navigator.pop(context); // pop loading
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Transaction Failed: $e'), backgroundColor: Colors.red));
+      Navigator.of(context, rootNavigator: true).pop(); // pop loading
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Transaction Failed: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 }
@@ -563,6 +598,32 @@ class _DashboardViewState extends State<_DashboardView> {
                 ),
                 Row(
                   children: [
+                    PopupMenuButton<String>(
+                      tooltip: TranslationService.tr('language'),
+                      icon: const Icon(Icons.translate_rounded, color: _kDarkGreen, size: 22),
+                      onSelected: (lang) {
+                        TranslationService().setLanguage(lang);
+                        UserService().updateProfile({'language': TranslationService().currentLanguageCode});
+                      },
+                      itemBuilder: (_) => const ['English', 'Hindi (हिंदी)', 'Marathi (मराठी)']
+                          .map((lang) => PopupMenuItem<String>(
+                                value: lang,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      TranslationService().currentLanguageName == lang
+                                          ? Icons.check_circle
+                                          : Icons.language,
+                                      size: 16,
+                                      color: _kGreen,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(lang, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ))
+                          .toList(),
+                    ),
                     Stack(
                       children: [
                         IconButton(
@@ -581,7 +642,7 @@ class _DashboardViewState extends State<_DashboardView> {
                           ),
                       ],
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     GestureDetector(
                       onTap: widget.onShowProfile,
                       child: Container(
@@ -654,8 +715,8 @@ class _DashboardViewState extends State<_DashboardView> {
             const SizedBox(height: 28),
 
             // Subsidies
-            const Text('Active Subsidies & Discounts',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+            Text(TranslationService.tr('active_subsidies'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _kDarkGreen)),
             const SizedBox(height: 14),
             _subsidyCard(context, 'Neem Coated Urea', '50% Govt Subsidy applied \u2014 Gov. Price: \u20b9242/bag', 'Govt', Colors.green),
             _subsidyCard(context, 'Mahyco Hybrid Cotton Seeds', '\u20b9250 Cash Discount via Green Coins', 'Store', Colors.orange),
@@ -670,70 +731,88 @@ class _DashboardViewState extends State<_DashboardView> {
 
   Widget _buildTaskCard(TaskItem task) {
     Color statusColor = Colors.grey;
-    String statusText = 'Not Started';
+    String statusText = TranslationService.tr('not_started');
     IconData statusIcon = Icons.radio_button_unchecked;
 
     if (task.status == 'Pending Verification') {
       statusColor = Colors.orange;
-      statusText = 'Under Admin Review';
+      statusText = TranslationService.tr('under_admin_review');
       statusIcon = Icons.hourglass_empty;
     } else if (task.status == 'Approved') {
       statusColor = _kGreen;
-      statusText = 'Verified & Approved';
+      statusText = TranslationService.tr('verified_approved');
       statusIcon = Icons.check_circle;
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10)],
-        border: Border.all(
-          color: task.status == 'Approved' 
-              ? _kGreen.withValues(alpha: 0.3) 
-              : (task.status == 'Pending Verification' ? Colors.orange.withValues(alpha: 0.3) : Colors.transparent),
-          width: 1.5,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final cachedTitle = TranslationService.getCachedDynamic(task.title);
+    final cachedDesc = TranslationService.getCachedDynamic(task.description);
+    final initialStrings = [
+      cachedTitle ?? task.title,
+      cachedDesc ?? task.description,
+    ];
+
+    return FutureBuilder<List<String>>(
+      initialData: initialStrings,
+      future: TranslationService().currentLanguageCode == 'en'
+          ? Future.value([task.title, task.description])
+          : Future.wait([
+              TranslationService.translateDynamic(task.title),
+              TranslationService.translateDynamic(task.description),
+            ]),
+      builder: (_, trSnap) {
+        final displayTitle = trSnap.data?[0] ?? task.title;
+        final displayDesc = trSnap.data?[1] ?? task.description;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10)],
+            border: Border.all(
+              color: task.status == 'Approved' 
+                  ? _kGreen.withValues(alpha: 0.3) 
+                  : (task.status == 'Pending Verification' ? Colors.orange.withValues(alpha: 0.3) : Colors.transparent),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  task.title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _kDarkGreen),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Text('\u{1FAA9}', style: TextStyle(fontSize: 12)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '+${task.reward} Coins',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFFB8860B), fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      displayTitle,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _kDarkGreen),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('\u{1FAA9}', style: TextStyle(fontSize: 12)),
+                        const SizedBox(width: 4),
+                        Text(
+                          '+${task.reward} ${TranslationService.tr('coins')}',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFB8860B), fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            task.description,
-            style: const TextStyle(fontSize: 13, color: Colors.black54),
-          ),
+              const SizedBox(height: 6),
+              Text(
+                displayDesc,
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
+              ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -833,7 +912,7 @@ class _DashboardViewState extends State<_DashboardView> {
                     }
                   },
                   icon: const Icon(Icons.camera_alt, size: 16, color: Colors.white),
-                  label: const Text('Capture Proof', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  label: Text(TranslationService.tr('take_photo_proof'), style: const TextStyle(color: Colors.white, fontSize: 12)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _kGreen,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -855,18 +934,20 @@ class _DashboardViewState extends State<_DashboardView> {
                   ),
                 )
               else
-                const Row(
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.done_all, color: _kGreen, size: 16),
-                    SizedBox(width: 4),
-                    Text('Completed', style: TextStyle(color: _kGreen, fontSize: 12, fontWeight: FontWeight.bold)),
+                    const Icon(Icons.done_all, color: _kGreen, size: 16),
+                    const SizedBox(width: 4),
+                    Text(TranslationService.tr('completed'), style: const TextStyle(color: _kGreen, fontSize: 12, fontWeight: FontWeight.bold)),
                   ],
                 ),
             ],
           ),
         ],
       ),
+        );
+      },
     );
   }
 
@@ -1037,7 +1118,7 @@ class _ProfileModalState extends State<_ProfileModal> {
     'Kerala': ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam', 'Kannur', 'Malappuram', 'Palakkad', 'Alappuzha', 'Idukki'],
   };
   final _states = ['Maharashtra', 'Punjab', 'Kerala'];
-  final _langs = ['English', 'Marathi', 'Hindi', 'Punjabi', 'Malayalam'];
+  final _langs = ['English', 'Hindi (हिंदी)', 'Marathi (मराठी)'];
 
   @override
   void initState() {
@@ -1049,7 +1130,7 @@ class _ProfileModalState extends State<_ProfileModal> {
     } else {
       _selectedDistrict = availableDistricts.first;
     }
-    _selectedLanguage = 'English';
+    _selectedLanguage = TranslationService().currentLanguageName;
     _farmCtrl = TextEditingController(
       text: widget.farmerFieldSize > 0
           ? (widget.farmerFieldSize % 1 == 0
@@ -1067,16 +1148,18 @@ class _ProfileModalState extends State<_ProfileModal> {
 
   void _saveProfile() async {
     final sizeVal = double.tryParse(_farmCtrl.text.trim());
+    TranslationService().setLanguage(_selectedLanguage);
     await UserService().updateProfile({
       'state': _selectedState,
       'district': _selectedDistrict,
       'fieldSize': sizeVal,
       'selectedCrops': widget.crops,
+      'language': TranslationService().currentLanguageCode,
     });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
+        SnackBar(
+          content: Text(TranslationService.tr('profile_updated')),
           backgroundColor: _kGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1089,13 +1172,13 @@ class _ProfileModalState extends State<_ProfileModal> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(children: [
-          Icon(Icons.security, color: _kDarkGreen), SizedBox(width: 8),
-          Text('Aadhaar Re-Verification', style: TextStyle(fontSize: 16, color: _kDarkGreen)),
+        title: Row(children: [
+          const Icon(Icons.security, color: _kDarkGreen), const SizedBox(width: 8),
+          Expanded(child: Text(TranslationService.tr('aadhaar_reverify_title'), style: const TextStyle(fontSize: 16, color: _kDarkGreen))),
         ]),
         content: const Text('An OTP will be sent to your Aadhaar-linked mobile to unlock editing of Name or Phone.\n\n(Requires backend integration.)', style: TextStyle(fontSize: 14)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(TranslationService.tr('close'))),
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
             style: ElevatedButton.styleFrom(backgroundColor: _kGreen),
@@ -1108,279 +1191,293 @@ class _ProfileModalState extends State<_ProfileModal> {
 
   @override
   Widget build(BuildContext context) {
-    final stateDistricts = _districtsMap[_selectedState] ?? [_selectedDistrict];
-    if (!stateDistricts.contains(_selectedDistrict) && stateDistricts.isNotEmpty) {
-      _selectedDistrict = stateDistricts.first;
-    }
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        _selectedLanguage = TranslationService().currentLanguageName;
+        final stateDistricts = _districtsMap[_selectedState] ?? [_selectedDistrict];
+        if (!stateDistricts.contains(_selectedDistrict) && stateDistricts.isNotEmpty) {
+          _selectedDistrict = stateDistricts.first;
+        }
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF8F9FA),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: ListView(
-        controller: widget.scrollController,
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24),
-        children: [
-          const SizedBox(height: 12),
-          Center(child: Container(width: 40, height: 4,
-              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 16),
-
-          // Title
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Farmer Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _kDarkGreen)),
-              TextButton.icon(
-                onPressed: () {
-                  if (_isEditing) {
-                    _saveProfile();
-                  }
-                  setState(() => _isEditing = !_isEditing);
-                },
-                icon: Icon(_isEditing ? Icons.check_circle : Icons.edit, size: 16, color: _kGreen),
-                label: Text(_isEditing ? 'Save' : 'Edit Profile',
-                    style: const TextStyle(color: _kGreen, fontWeight: FontWeight.w600)),
-              ),
-            ]),
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF8F9FA),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          const SizedBox(height: 8),
+          child: ListView(
+            controller: widget.scrollController,
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+            children: [
+              const SizedBox(height: 12),
+              Center(child: Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 16),
 
-          // Identity card
-          _card(children: [
-            Row(children: [
-              const CircleAvatar(radius: 30, backgroundColor: _kLightGreen,
-                  child: Icon(Icons.person, size: 32, color: _kGreen)),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              // Title
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Expanded(
                     child: Text(
-                      widget.farmerName.isEmpty ? 'Farmer' : widget.farmerName,
+                      TranslationService.tr('farmer_profile'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _kDarkGreen),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.qr_code, color: _kGreen, size: 22),
-                    onPressed: () => _showQr(context),
-                    padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                  TextButton.icon(
+                    onPressed: () {
+                      if (_isEditing) {
+                        _saveProfile();
+                      }
+                      setState(() => _isEditing = !_isEditing);
+                    },
+                    icon: Icon(_isEditing ? Icons.check_circle : Icons.edit, size: 16, color: _kGreen),
+                    label: Text(
+                      _isEditing ? TranslationService.tr('save') : TranslationService.tr('edit_profile'),
+                      style: const TextStyle(color: _kGreen, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ]),
-                Text(widget.farmerEmail, style: const TextStyle(fontSize: 13, color: Colors.black54)),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              ),
+              const SizedBox(height: 8),
+
+              // Identity card
+              _card(children: [
+                Row(children: [
+                  const CircleAvatar(radius: 30, backgroundColor: _kLightGreen,
+                      child: Icon(Icons.person, size: 32, color: _kGreen)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Expanded(
+                        child: Text(
+                          widget.farmerName.isEmpty ? TranslationService.tr('farmer') : widget.farmerName,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _kDarkGreen),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.qr_code, color: _kGreen, size: 22),
+                        onPressed: () => _showQr(context),
+                        padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                      ),
+                    ]),
+                    Text(widget.farmerEmail, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _kGreen.withValues(alpha: 0.4))),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.verified_user, size: 12, color: _kGreen), const SizedBox(width: 4),
+                        Text(TranslationService.tr('aadhaar_verified'), style: const TextStyle(fontSize: 11, color: _kGreen, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ])),
+                ]),
+                const SizedBox(height: 12),
+                GestureDetector(
+                  onTap: _otpDialog,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                        color: Colors.grey.shade50, borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.grey.shade200)),
+                    child: Row(children: [
+                      const Icon(Icons.lock_outline, size: 15, color: Colors.black45), const SizedBox(width: 8),
+                      Expanded(child: Text(TranslationService.tr('aadhaar_locked_note'),
+                          style: const TextStyle(fontSize: 12, color: Colors.black45))),
+                    ]),
+                  ),
+                ),
+              ]),
+
+              // DBT Banner
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _kGreen.withValues(alpha: 0.4))),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.verified_user, size: 12, color: _kGreen), SizedBox(width: 4),
-                    Text('Aadhaar Verified', style: TextStyle(fontSize: 11, color: _kGreen, fontWeight: FontWeight.w600)),
+                      gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF0D47A1)]),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    const Icon(Icons.account_balance, color: Colors.white, size: 22), const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(TranslationService.tr('dbt_bank_active'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text(TranslationService.tr('dbt_enabled_desc'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    ])),
+                    const Icon(Icons.check_circle, color: Colors.greenAccent, size: 20),
                   ]),
                 ),
-              ])),
-            ]),
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: _otpDialog,
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                    color: Colors.grey.shade50, borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.grey.shade200)),
-                child: const Row(children: [
-                  Icon(Icons.lock_outline, size: 15, color: Colors.black45), SizedBox(width: 8),
-                  Expanded(child: Text('Name & Phone are Aadhaar-locked. Tap to request OTP re-verification.',
-                      style: TextStyle(fontSize: 12, color: Colors.black45))),
-                ]),
               ),
-            ),
-          ]),
+              const SizedBox(height: 12),
 
-          // DBT Banner
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF1565C0), Color(0xFF0D47A1)]),
-                  borderRadius: BorderRadius.circular(12)),
-              child: const Row(children: [
-                Icon(Icons.account_balance, color: Colors.white, size: 22), SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('DBT Bank Status: Active', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text('Direct Benefit Transfers enabled for your account', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                ])),
-                Icon(Icons.check_circle, color: Colors.greenAccent, size: 20),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Farm Details
-          _card(title: 'Farm Details', children: [
-            _isEditing
-                ? _dropRow(Icons.location_on_outlined, 'State', _selectedState, _states,
-                    (v) => setState(() {
-                      _selectedState = v!;
-                      final newDistricts = _districtsMap[_selectedState] ?? [];
-                      if (newDistricts.isNotEmpty) _selectedDistrict = newDistricts.first;
-                    }))
-                : _infoRow(Icons.location_on_outlined, 'State', _selectedState),
-            const Divider(height: 20),
-            _isEditing
-                ? _dropRow(Icons.map_outlined, 'Primary District', _selectedDistrict, stateDistricts,
-                    (v) => setState(() => _selectedDistrict = v!))
-                : _infoRow(Icons.map_outlined, 'Primary District', _selectedDistrict),
-            const Divider(height: 20),
-            _isEditing
-                ? _tfRow(Icons.landscape_outlined, 'Farm Size', _farmCtrl, 'Acres')
-                : _infoRow(Icons.landscape_outlined, 'Farm Size', _farmCtrl.text.isEmpty ? 'Not Specified' : '${_farmCtrl.text} Acres'),
-            const Divider(height: 20),
-            _isEditing
-                ? _dropRow(Icons.language_outlined, 'Language', _selectedLanguage, _langs,
+              // Farm Details
+              _card(title: TranslationService.tr('farm_details'), children: [
+                _isEditing
+                    ? _dropRow(Icons.location_on_outlined, TranslationService.tr('state'), _selectedState, _states,
+                        (v) => setState(() {
+                          _selectedState = v!;
+                          final newDistricts = _districtsMap[_selectedState] ?? [];
+                          if (newDistricts.isNotEmpty) _selectedDistrict = newDistricts.first;
+                        }))
+                    : _infoRow(Icons.location_on_outlined, TranslationService.tr('state'), _selectedState),
+                const Divider(height: 20),
+                _isEditing
+                    ? _dropRow(Icons.map_outlined, TranslationService.tr('primary_district'), _selectedDistrict, stateDistricts,
+                        (v) => setState(() => _selectedDistrict = v!))
+                    : _infoRow(Icons.map_outlined, TranslationService.tr('primary_district'), _selectedDistrict),
+                const Divider(height: 20),
+                _isEditing
+                    ? _tfRow(Icons.landscape_outlined, TranslationService.tr('farm_size_label'), _farmCtrl, TranslationService.tr('acres'))
+                    : _infoRow(Icons.landscape_outlined, TranslationService.tr('farm_size_label'),
+                        _farmCtrl.text.isEmpty ? TranslationService.tr('not_specified') : '${_farmCtrl.text} ${TranslationService.tr('acres')}'),
+                const Divider(height: 20),
+                _dropRow(Icons.language_outlined, TranslationService.tr('language'), _selectedLanguage, _langs,
                     (v) {
                       if (v != null) {
                         setState(() => _selectedLanguage = v);
                         TranslationService().setLanguage(v);
+                        UserService().updateProfile({'language': TranslationService().currentLanguageCode});
                       }
-                    })
-                : _infoRow(Icons.language_outlined, 'Language', _selectedLanguage),
-          ]),
+                    }),
+              ]),
 
-          // Crops
-          _card(title: 'Registered Crops', children: [
-            Wrap(
-              spacing: 8, runSpacing: 8,
-              children: widget.crops.map((c) => Chip(
-                label: Text(c, style: const TextStyle(fontSize: 12, color: _kDarkGreen)),
-                backgroundColor: _kLightGreen, side: BorderSide.none,
-                onDeleted: _isEditing ? () {
-                  final newCrops = List<String>.from(widget.crops)..remove(c);
-                  widget.onUpdateCrops(newCrops);
-                } : null,
-              )).toList(),
-            ),
-          ]),
+              // Crops
+              _card(title: TranslationService.tr('registered_crops'), children: [
+                Wrap(
+                  spacing: 8, runSpacing: 8,
+                  children: widget.crops.map((c) => Chip(
+                    label: Text(c, style: const TextStyle(fontSize: 12, color: _kDarkGreen)),
+                    backgroundColor: _kLightGreen, side: BorderSide.none,
+                    onDeleted: _isEditing ? () {
+                      final newCrops = List<String>.from(widget.crops)..remove(c);
+                      widget.onUpdateCrops(newCrops);
+                    } : null,
+                  )).toList(),
+                ),
+              ]),
 
-          // Wallet
-          _card(children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [_kGreen, _kDarkGreen]),
-                  borderRadius: BorderRadius.circular(14)),
-              child: Column(children: [
-                const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text('Green Coins Wallet', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                  Icon(Icons.account_balance_wallet, color: Colors.white70, size: 18),
-                ]),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Text('${widget.greenCoins}', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 8),
-                  const Text('\u{1FAA9}', style: TextStyle(fontSize: 26)),
-                ]),
-                const SizedBox(height: 14),
-                InkWell(
-                  onTap: () => setState(() => _showHistory = !_showHistory),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    const Text('Transaction History', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
-                    Icon(_showHistory ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: Colors.white),
+              // Wallet
+              _card(children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [_kGreen, _kDarkGreen]),
+                      borderRadius: BorderRadius.circular(14)),
+                  child: Column(children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text(TranslationService.tr('green_coins_wallet'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                      const Icon(Icons.account_balance_wallet, color: Colors.white70, size: 18),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Text('${widget.greenCoins}', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.bold)),
+                      const SizedBox(width: 8),
+                      const Text('\u{1FAA9}', style: TextStyle(fontSize: 26)),
+                    ]),
+                    const SizedBox(height: 14),
+                    InkWell(
+                      onTap: () => setState(() => _showHistory = !_showHistory),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text(TranslationService.tr('transaction_history'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+                        Icon(_showHistory ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: Colors.white),
+                      ]),
+                    ),
+                    if (_showHistory) ...[
+                      const Divider(color: Colors.white24, height: 20),
+                      ...widget.transactions.map((tx) => _txRow(tx)),
+                    ],
                   ]),
                 ),
-                if (_showHistory) ...[
-                  const Divider(color: Colors.white24, height: 20),
-                  ...widget.transactions.map((tx) => _txRow(tx)),
-                ],
               ]),
-            ),
-          ]),
 
-          // Actions
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(backgroundColor: _kLightGreen,
-                    child: Icon(Icons.qr_code_scanner, color: _kGreen, size: 20)),
-                title: const Text('Scan QR Code', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Scan shopkeeper QR to transact', style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  Navigator.pop(context);
-                  final result = await Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const QRScannerScreen()));
-                  if (!context.mounted) return;
-                  if (result != null) {
-                    Future.delayed(const Duration(milliseconds: 300), () {
+              // Actions
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(backgroundColor: _kLightGreen,
+                        child: Icon(Icons.qr_code_scanner, color: _kGreen, size: 20)),
+                    title: Text(TranslationService.tr('scan_qr_code'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(TranslationService.tr('scan_shopkeeper_qr_sub'), style: const TextStyle(fontSize: 12)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      Navigator.pop(context);
+                      final result = await Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const QRScannerScreen()));
                       if (!context.mounted) return;
-                      showDialog(
+                      if (result != null) {
+                        Future.delayed(const Duration(milliseconds: 300), () {
+                          if (!context.mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              title: const Text('Scanned Value', style: TextStyle(color: _kDarkGreen)),
+                              content: Text('$result\n\nProceed with transaction?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(context), child: Text(TranslationService.tr('cancel'))),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Transaction Processed!')));
+                                  },
+                                  style: ElevatedButton.styleFrom(backgroundColor: _kGreen),
+                                  child: const Text('Proceed', style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          );
+                        });
+                      }
+                    },
+                  ),
+                  const Divider(height: 4),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(backgroundColor: Color(0xFFFFEBEE),
+                        child: Icon(Icons.logout, color: Colors.red, size: 20)),
+                    title: Text(TranslationService.tr('logout'), style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.red)),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.red),
+                    onTap: () async {
+                      final confirm = await showDialog<bool>(
                         context: context,
-                        builder: (_) => AlertDialog(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          title: const Text('Scanned Value', style: TextStyle(color: _kDarkGreen)),
-                          content: Text('$result\n\nProceed with transaction?'),
+                        builder: (ctx) => AlertDialog(
+                          title: Text(TranslationService.tr('logout')),
+                          content: Text(TranslationService.tr('logout_confirm')),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: Text(TranslationService.tr('cancel')),
+                            ),
                             ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Transaction Processed!')));
-                              },
-                              style: ElevatedButton.styleFrom(backgroundColor: _kGreen),
-                              child: const Text('Proceed', style: TextStyle(color: Colors.white)),
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: Text(TranslationService.tr('logout')),
                             ),
                           ],
                         ),
                       );
-                    });
-                  }
-                },
+                      if (confirm == true) {
+                        UserService().clearCache();
+                        await FirebaseAuth.instance.signOut();
+                        if (context.mounted) {
+                          Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+                        }
+                      }
+                    },
+                  ),
+                ]),
               ),
-              const Divider(height: 4),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(backgroundColor: Color(0xFFFFEBEE),
-                    child: Icon(Icons.logout, color: Colors.red, size: 20)),
-                title: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.red)),
-                trailing: const Icon(Icons.chevron_right, color: Colors.red),
-                onTap: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Log Out'),
-                      content: const Text('Are you sure you want to log out of KrishiVed?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Cancel'),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Log Out'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    UserService().clearCache();
-                    await FirebaseAuth.instance.signOut();
-                    if (context.mounted) {
-                      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
-                    }
-                  }
-                },
-              ),
-            ]),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1480,8 +1577,8 @@ class _ProfileModalState extends State<_ProfileModal> {
       context: ctx,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('My QR Code', textAlign: TextAlign.center,
-            style: TextStyle(color: _kDarkGreen, fontSize: 16)),
+        title: Text(TranslationService.tr('my_qr_code'), textAlign: TextAlign.center,
+            style: const TextStyle(color: _kDarkGreen, fontSize: 16)),
         content: Container(
           width: 200, height: 200,
           decoration: BoxDecoration(color: Colors.white,
@@ -1494,7 +1591,7 @@ class _ProfileModalState extends State<_ProfileModal> {
             ),
           ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(TranslationService.tr('close')))],
       ),
     );
   }
@@ -1502,24 +1599,80 @@ class _ProfileModalState extends State<_ProfileModal> {
 
 // === MARKET VIEW ===
 class _MarketView extends StatefulWidget {
-  const _MarketView();
+  final String farmerState;
+  final String farmerDistrict;
+
+  const _MarketView({
+    required this.farmerState,
+    required this.farmerDistrict,
+  });
+
   @override
   State<_MarketView> createState() => _MarketViewState();
 }
 
 class _MarketViewState extends State<_MarketView> {
+  static const String _allCitiesValue = '__ALL__';
   String _searchQuery = '';
+  late String _selectedState;
   String? _selectedDistrict;
+  bool _userChangedState = false;
+  bool _userChangedDistrict = false;
   final AdminService _adminService = AdminService();
 
-  final _districts = [
-    "Ahmednagar", "Akola", "Amravati", "Chhatrapati Sambhajinagar", "Beed", "Bhandara", "Buldhana", "Chandrapur", "Dhule", "Gadchiroli", "Gondia", "Hingoli", "Jalgaon", "Jalna", "Kolhapur", "Latur", "Mumbai City", "Mumbai Suburban", "Nagpur", "Nanded", "Nandurbar", "Nashik", "Osmanabad", "Palghar", "Parbhani", "Pune", "Raigad", "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane", "Wardha", "Washim", "Yavatmal"
-  ];
+  static const Map<String, List<String>> _stateDistrictsMap = {
+    'Maharashtra': [
+      "Ahmednagar", "Akola", "Amravati", "Aurangabad", "Beed", "Bhandara",
+      "Buldhana", "Chandrapur", "Chhatrapati Sambhajinagar", "Dhule",
+      "Gadchiroli", "Gondia", "Hingoli", "Jalgaon", "Jalna", "Kolhapur",
+      "Latur", "Mumbai City", "Mumbai Suburban", "Nagpur", "Nanded",
+      "Nandurbar", "Nashik", "Osmanabad", "Palghar", "Parbhani", "Pune",
+      "Raigad", "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur",
+      "Thane", "Wardha", "Washim", "Yavatmal"
+    ],
+    'Punjab': [
+      'Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Bathinda',
+      'Hoshiarpur', 'Gurdaspur', 'Firozpur', 'Moga', 'Faridkot'
+    ],
+    'Kerala': [
+      'Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam',
+      'Kannur', 'Malappuram', 'Palakkad', 'Alappuzha', 'Idukki'
+    ],
+  };
 
   @override
   void initState() {
     super.initState();
+    _selectedState = widget.farmerState.trim().isNotEmpty
+        ? widget.farmerState.trim()
+        : 'Maharashtra';
+    _selectedDistrict = widget.farmerDistrict.trim().isNotEmpty
+        ? widget.farmerDistrict.trim()
+        : null;
     _adminService.addListener(_onAdminUpdate);
+  }
+
+  @override
+  void didUpdateWidget(_MarketView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_userChangedState &&
+        widget.farmerState.trim().isNotEmpty &&
+        widget.farmerState.trim() != oldWidget.farmerState.trim()) {
+      setState(() {
+        _selectedState = widget.farmerState.trim();
+        if (!_userChangedDistrict) {
+          _selectedDistrict = widget.farmerDistrict.trim().isNotEmpty
+              ? widget.farmerDistrict.trim()
+              : null;
+        }
+      });
+    } else if (!_userChangedDistrict &&
+        widget.farmerDistrict.trim().isNotEmpty &&
+        widget.farmerDistrict.trim() != oldWidget.farmerDistrict.trim()) {
+      setState(() {
+        _selectedDistrict = widget.farmerDistrict.trim();
+      });
+    }
   }
 
   @override
@@ -1532,50 +1685,116 @@ class _MarketViewState extends State<_MarketView> {
     if (mounted) setState(() {});
   }
 
+  List<String> _availableStates() {
+    final set = <String>{
+      ..._stateDistrictsMap.keys,
+      if (widget.farmerState.trim().isNotEmpty) widget.farmerState.trim(),
+      ..._adminService.marketPrices
+          .map((e) => e.state.trim())
+          .where((s) => s.isNotEmpty),
+    };
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  List<String> _districtsForState(String state) {
+    final lowerState = state.trim().toLowerCase();
+    final matchedKey = _stateDistrictsMap.keys.firstWhere(
+      (k) => k.toLowerCase() == lowerState,
+      orElse: () => '',
+    );
+    final merged = <String, String>{};
+    if (matchedKey.isNotEmpty) {
+      for (final d in _stateDistrictsMap[matchedKey]!) {
+        merged[d.toLowerCase()] = d;
+      }
+    }
+    for (final item in _adminService.marketPrices) {
+      if (item.state.trim().toLowerCase() == lowerState &&
+          item.district.trim().isNotEmpty) {
+        final d = item.district.trim();
+        merged.putIfAbsent(d.toLowerCase(), () => d);
+      }
+    }
+    if (widget.farmerState.trim().toLowerCase() == lowerState &&
+        widget.farmerDistrict.trim().isNotEmpty) {
+      final d = widget.farmerDistrict.trim();
+      merged.putIfAbsent(d.toLowerCase(), () => d);
+    }
+    final list = merged.values.toList()..sort();
+    return list;
+  }
+
   final _db = [
-    {'cropName': 'Soybean',     'district': 'Latur',      'price': '\u20b94,600/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Sugarcane',   'district': 'Latur',      'price': '\u20b93,200/Ton',     'trend': false, 'lastUpdated': 'Updated Today'},
-    {'cropName': 'Tur Dal',     'district': 'Latur',      'price': '\u20b96,800/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
-    {'cropName': 'Cotton',      'district': 'Wardha',     'price': '\u20b97,100/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Soybean',     'district': 'Wardha',     'price': '\u20b94,550/Quintal', 'trend': false, 'lastUpdated': 'Updated 2 days ago'},
-    {'cropName': 'Orange',      'district': 'Nagpur',     'price': '\u20b94,200/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Wheat',       'district': 'Nashik',     'price': '\u20b92,350/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
-    {'cropName': 'Grapes',      'district': 'Nashik',     'price': '\u20b98,500/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Onion',       'district': 'Nashik',     'price': '\u20b91,800/Quintal', 'trend': false, 'lastUpdated': 'Updated Today'},
-    {'cropName': 'Banana',      'district': 'Jalgaon',    'price': '\u20b92,100/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Cotton',      'district': 'Jalgaon',    'price': '\u20b97,050/Quintal', 'trend': false, 'lastUpdated': 'Updated 2 days ago'},
-    {'cropName': 'Pomegranate', 'district': 'Solapur',    'price': '\u20b99,200/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
-    {'cropName': 'Soybean',     'district': 'Aurangabad', 'price': '\u20b94,520/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
-    {'cropName': 'Maize',       'district': 'Pune',       'price': '\u20b92,050/Quintal', 'trend': false, 'lastUpdated': 'Updated Today'},
-    {'cropName': 'Tomato',      'district': 'Pune',       'price': '\u20b91,400/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Soybean',     'state': 'Maharashtra', 'district': 'Latur',      'price': '\u20b94,600/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Sugarcane',   'state': 'Maharashtra', 'district': 'Latur',      'price': '\u20b93,200/Ton',     'trend': false, 'lastUpdated': 'Updated Today'},
+    {'cropName': 'Tur Dal',     'state': 'Maharashtra', 'district': 'Latur',      'price': '\u20b96,800/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
+    {'cropName': 'Cotton',      'state': 'Maharashtra', 'district': 'Wardha',     'price': '\u20b97,100/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Soybean',     'state': 'Maharashtra', 'district': 'Wardha',     'price': '\u20b94,550/Quintal', 'trend': false, 'lastUpdated': 'Updated 2 days ago'},
+    {'cropName': 'Orange',      'state': 'Maharashtra', 'district': 'Nagpur',     'price': '\u20b94,200/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Wheat',       'state': 'Maharashtra', 'district': 'Nashik',     'price': '\u20b92,350/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
+    {'cropName': 'Grapes',      'state': 'Maharashtra', 'district': 'Nashik',     'price': '\u20b98,500/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Onion',       'state': 'Maharashtra', 'district': 'Nashik',     'price': '\u20b91,800/Quintal', 'trend': false, 'lastUpdated': 'Updated Today'},
+    {'cropName': 'Banana',      'state': 'Maharashtra', 'district': 'Jalgaon',    'price': '\u20b92,100/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Cotton',      'state': 'Maharashtra', 'district': 'Jalgaon',    'price': '\u20b97,050/Quintal', 'trend': false, 'lastUpdated': 'Updated 2 days ago'},
+    {'cropName': 'Pomegranate', 'state': 'Maharashtra', 'district': 'Solapur',    'price': '\u20b99,200/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
+    {'cropName': 'Soybean',     'state': 'Maharashtra', 'district': 'Aurangabad', 'price': '\u20b94,520/Quintal', 'trend': true,  'lastUpdated': 'Updated Yesterday'},
+    {'cropName': 'Maize',       'state': 'Maharashtra', 'district': 'Pune',       'price': '\u20b92,050/Quintal', 'trend': false, 'lastUpdated': 'Updated Today'},
+    {'cropName': 'Tomato',      'state': 'Maharashtra', 'district': 'Pune',       'price': '\u20b91,400/Quintal', 'trend': true,  'lastUpdated': 'Updated Today'},
   ];
 
   @override
   Widget build(BuildContext context) {
-    // Collect live items from AdminService
+    final statesList = _availableStates();
+    final districts = _districtsForState(_selectedState);
+    final lowerState = _selectedState.trim().toLowerCase();
+    final selectedDistKey = _selectedDistrict?.trim().toLowerCase();
+    final effectiveDistrict = selectedDistKey == null
+        ? null
+        : districts.firstWhere(
+            (d) => d.toLowerCase() == selectedDistKey,
+            orElse: () => _selectedDistrict!,
+          );
+    final queryLower = _searchQuery.trim().toLowerCase();
+
+    // Collect live items from AdminService matching State and City/District
     final adminItems = _adminService.marketPrices.where((item) {
-      final matchesDist = _selectedDistrict == null || item.district == _selectedDistrict;
-      final matchesQuery = _searchQuery.isEmpty ||
-          item.cropName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          item.mandiName.toLowerCase().contains(_searchQuery.toLowerCase());
-      return matchesDist && matchesQuery;
+      final matchesState = item.state.trim().toLowerCase() == lowerState;
+      final matchesDist = effectiveDistrict == null ||
+          item.district.trim().toLowerCase() == effectiveDistrict.toLowerCase() ||
+          item.mandiName.trim().toLowerCase().contains(effectiveDistrict.toLowerCase());
+      final matchesQuery = queryLower.isEmpty ||
+          item.cropName.toLowerCase().contains(queryLower) ||
+          item.mandiName.toLowerCase().contains(queryLower) ||
+          item.district.toLowerCase().contains(queryLower);
+      return matchesState && matchesDist && matchesQuery;
     }).map((item) => {
       'cropName': item.cropName,
-      'district': '${item.mandiName} (${item.district})',
+      'district': '${item.mandiName} (${item.district}, ${item.state})',
+      'rawDistrict': item.district.trim().toLowerCase(),
       'price': '₹${item.currentPrice.toStringAsFixed(0)}/${item.unit}',
       'trend': item.isUp,
-      'lastUpdated': 'Govt Verified • Just Now',
+      'lastUpdated': 'Govt Verified • Live',
       'isGovtVerified': true,
     }).toList();
 
-    final filtered = _selectedDistrict == null && _searchQuery.isEmpty
-        ? adminItems
-        : [
-            ...adminItems,
-            ..._db.where((e) =>
-                (_selectedDistrict == null || e['district'] == _selectedDistrict) &&
-                (e['cropName'] as String).toLowerCase().contains(_searchQuery.toLowerCase())).toList()
-          ];
+    final seenKeys = adminItems
+        .map((e) => '${(e['cropName'] as String).toLowerCase()}|${e['rawDistrict']}')
+        .toSet();
+
+    final fallbackItems = _db.where((e) {
+      final matchesState = (e['state'] as String).toLowerCase() == lowerState;
+      final dLower = (e['district'] as String).toLowerCase();
+      final matchesDist = effectiveDistrict == null ||
+          dLower == effectiveDistrict.toLowerCase();
+      final matchesQuery = queryLower.isEmpty ||
+          (e['cropName'] as String).toLowerCase().contains(queryLower) ||
+          dLower.contains(queryLower);
+      final notDuplicated = !seenKeys.contains('${(e['cropName'] as String).toLowerCase()}|$dLower');
+      return matchesState && matchesDist && matchesQuery && notDuplicated;
+    }).toList();
+
+    final filtered = [...adminItems, ...fallbackItems];
 
     return Scaffold(
       backgroundColor: _kCream,
@@ -1583,19 +1802,49 @@ class _MarketViewState extends State<_MarketView> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: const Text('APMC Mandi Prices',
-            style: TextStyle(color: _kDarkGreen, fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(TranslationService.tr('apmc_mandi_prices'),
+            style: const TextStyle(color: _kDarkGreen, fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-                color: _kLightGreen, borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _kGreen.withValues(alpha: 0.3))),
-            child: const Row(children: [
-              Icon(Icons.location_on, size: 14, color: _kGreen), SizedBox(width: 4),
-              Text('Maharashtra', style: TextStyle(fontSize: 12, color: _kDarkGreen, fontWeight: FontWeight.w600)),
-            ]),
+          PopupMenuButton<String>(
+            onSelected: (val) {
+              setState(() {
+                _userChangedState = true;
+                _userChangedDistrict = true;
+                _selectedState = val;
+                _selectedDistrict = null;
+                _searchQuery = '';
+              });
+            },
+            itemBuilder: (_) => statesList
+                .map((s) => PopupMenuItem<String>(
+                      value: s,
+                      child: Row(
+                        children: [
+                          Icon(
+                            s.toLowerCase() == lowerState ? Icons.check_circle : Icons.location_on_outlined,
+                            size: 16,
+                            color: _kGreen,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(s, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ))
+                .toList(),
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: _kLightGreen, borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _kGreen.withValues(alpha: 0.3))),
+              child: Row(children: [
+                const Icon(Icons.location_on, size: 14, color: _kGreen),
+                const SizedBox(width: 4),
+                Text(_selectedState, style: const TextStyle(fontSize: 12, color: _kDarkGreen, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 2),
+                const Icon(Icons.arrow_drop_down, size: 16, color: _kDarkGreen),
+              ]),
+            ),
           ),
         ],
       ),
@@ -1613,42 +1862,67 @@ class _MarketViewState extends State<_MarketView> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: _selectedDistrict,
+                    value: effectiveDistrict != null && districts.contains(effectiveDistrict)
+                        ? effectiveDistrict
+                        : _allCitiesValue,
                     isExpanded: true,
-                    hint: const Row(children: [
-                      Icon(Icons.map_outlined, size: 18, color: _kGreen), SizedBox(width: 8),
-                      Text('Select your district\u2026', style: TextStyle(color: Colors.black54, fontSize: 14)),
-                    ]),
                     icon: const Icon(Icons.keyboard_arrow_down, color: _kGreen),
-                    items: _districts.map((d) => DropdownMenuItem(
-                      value: d,
-                      child: Row(children: [
-                        const Icon(Icons.location_on_outlined, size: 16, color: _kGreen), const SizedBox(width: 8),
-                        Text(d, style: const TextStyle(fontWeight: FontWeight.w500)),
-                      ]),
-                    )).toList(),
-                    onChanged: (v) => setState(() { _selectedDistrict = v; _searchQuery = ''; }),
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: _allCitiesValue,
+                        child: Row(children: [
+                          const Icon(Icons.map_outlined, size: 16, color: _kGreen),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${TranslationService.tr('all_cities_districts')} ($_selectedState)',
+                              style: const TextStyle(fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ]),
+                      ),
+                      ...districts.map((d) => DropdownMenuItem<String>(
+                            value: d,
+                            child: Row(children: [
+                              const Icon(Icons.location_on_outlined, size: 16, color: _kGreen),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  d,
+                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ]),
+                          )),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _userChangedDistrict = true;
+                      _selectedDistrict = (v == null || v == _allCitiesValue) ? null : v;
+                      _searchQuery = '';
+                    }),
                   ),
                 ),
               ),
-              if (_selectedDistrict != null) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search crops in $_selectedDistrict\u2026',
-                    prefixIcon: const Icon(Icons.search, color: _kGreen, size: 20),
-                    filled: true, fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
+              const SizedBox(height: 10),
+              TextField(
+                onChanged: (v) => setState(() => _searchQuery = v),
+                decoration: InputDecoration(
+                  hintText: effectiveDistrict != null
+                      ? '${TranslationService.tr('search_crops_in')} $effectiveDistrict\u2026'
+                      : '${TranslationService.tr('search_crops_in')} $_selectedState\u2026',
+                  prefixIcon: const Icon(Icons.search, color: _kGreen, size: 20),
+                  filled: true, fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 ),
-              ],
+              ),
             ]),
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: _selectedDistrict == null
+            child: filtered.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -1659,9 +1933,13 @@ class _MarketViewState extends State<_MarketView> {
                           child: const Icon(Icons.store, size: 52, color: _kGreen),
                         ),
                         const SizedBox(height: 20),
-                        const Text('Please select your district to view local APMC mandi rates.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, color: Colors.black54, height: 1.5)),
+                        Text(
+                          effectiveDistrict != null
+                              ? 'No mandi rates found for $effectiveDistrict, $_selectedState yet.'
+                              : 'No mandi rates found for $_selectedState yet.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 16, color: Colors.black54, height: 1.5),
+                        ),
                         const SizedBox(height: 10),
                         Text('Prices sourced from official Government APMC portals.',
                             textAlign: TextAlign.center,
@@ -1669,31 +1947,33 @@ class _MarketViewState extends State<_MarketView> {
                       ]),
                     ),
                   )
-                : filtered.isEmpty
-                    ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(Icons.search_off, size: 60, color: Colors.grey.shade300),
-                        const SizedBox(height: 12),
-                        const Text('No crops match your search', style: TextStyle(color: Colors.black54)),
-                      ]))
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                            Text('$_selectedDistrict APMC Mandi',
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _kDarkGreen)),
-                            Text('${filtered.length} crops',
-                                style: const TextStyle(color: Colors.black45, fontSize: 13)),
-                          ]),
-                        ),
-                        const SizedBox(height: 10),
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                         Expanded(
-                          child: ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            itemCount: filtered.length,
-                            itemBuilder: (_, i) => _cropCard(filtered[i]),
+                          child: Text(
+                            effectiveDistrict != null
+                                ? '$effectiveDistrict APMC Mandi'
+                                : '$_selectedState APMC Mandis',
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _kDarkGreen),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Text('${filtered.length} ${TranslationService.tr('crops_count')}',
+                            style: const TextStyle(color: Colors.black45, fontSize: 13)),
                       ]),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: filtered.length,
+                        itemBuilder: (_, i) => _cropCard(filtered[i]),
+                      ),
+                    ),
+                  ]),
           ),
         ],
       ),
@@ -1711,38 +1991,41 @@ class _MarketViewState extends State<_MarketView> {
       ),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: _kLightGreen, borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.grass, size: 18, color: _kGreen),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(item['cropName'] as String,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _kDarkGreen),
-                  overflow: TextOverflow.ellipsis),
-            ),
-            if (item['isGovtVerified'] == true) ...[
-              const SizedBox(width: 6),
+          Expanded(
+            child: Row(children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFF93C5FD)),
-                ),
-                child: const Text(
-                  'Govt Verified',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E3A8A),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: _kLightGreen, borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.grass, size: 18, color: _kGreen),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(item['cropName'] as String,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _kDarkGreen),
+                    overflow: TextOverflow.ellipsis),
+              ),
+              if (item['isGovtVerified'] == true) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF93C5FD)),
+                  ),
+                  child: const Text(
+                    'Govt Verified',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E3A8A),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ]),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 8),
           Row(children: [
             Text(item['price'] as String, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             const SizedBox(width: 6),
@@ -1759,10 +2042,19 @@ class _MarketViewState extends State<_MarketView> {
         ]),
         const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Row(children: [
-            const Icon(Icons.location_on_outlined, size: 13, color: Colors.black45), const SizedBox(width: 3),
-            Text(item['district'] as String, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          ]),
+          Expanded(
+            child: Row(children: [
+              const Icon(Icons.location_on_outlined, size: 13, color: Colors.black45), const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  item['district'] as String,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 8),
           Row(children: [
             const Icon(Icons.access_time, size: 12, color: Colors.black38), const SizedBox(width: 3),
             Text(item['lastUpdated'] as String, style: const TextStyle(fontSize: 11, color: Colors.black38)),

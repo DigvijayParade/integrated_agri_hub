@@ -40,14 +40,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   @override
   void initState() {
     super.initState();
-    // Use the provided video ID or fallback to a standard farming tutorial video
-    final videoId = widget.task['videoId'] ?? 'gH2QjG-07d0'; // Placeholder ID (change as needed)
+    // Use the provided video ID or fallback to a verified farming tutorial video
+    final rawId = (widget.task['videoId'] ?? '').toString().trim();
+    final videoId = rawId.isNotEmpty ? rawId : 'PcZdIYXwrJU';
     _ytController = YoutubePlayerController.fromVideoId(
       videoId: videoId,
       autoPlay: false,
       params: const YoutubePlayerParams(
         showControls: true,
         showFullscreenButton: true,
+        origin: 'https://www.youtube-nocookie.com',
       ),
     );
   }
@@ -172,7 +174,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         child: Row(
                           children: [
                             const Text('🪙', style: TextStyle(fontSize: 12)), const SizedBox(width: 4),
-                            Text('+${widget.task['reward']} Coins', style: const TextStyle(fontSize: 12, color: Color(0xFFB8860B), fontWeight: FontWeight.bold)),
+                            Text('+${widget.task['reward']} ${TranslationService.tr('coins')}', style: const TextStyle(fontSize: 12, color: Color(0xFFB8860B), fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -191,12 +193,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
             // Upload Action Section
             if (_isUploading)
-              const Center(
+              Center(
                 child: Column(
                   children: [
-                    CircularProgressIndicator(color: Color(0xFF4A7C59)),
-                    SizedBox(height: 8),
-                    Text('Uploading proof...', style: TextStyle(color: Color(0xFF4A7C59), fontWeight: FontWeight.bold))
+                    const CircularProgressIndicator(color: Color(0xFF4A7C59)),
+                    const SizedBox(height: 8),
+                    Text(TranslationService.tr('uploading_proof'), style: const TextStyle(color: Color(0xFF4A7C59), fontWeight: FontWeight.bold))
                   ],
                 ),
               )

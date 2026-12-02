@@ -61,7 +61,10 @@ class _EducationFeedScreenState extends State<EducationFeedScreen> {
     final todayTopic = AiService.getTodayTopic();
     final todayIdx = AiService.getTodayTopicIndex() + 1;
 
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        return Scaffold(
       backgroundColor: const Color(0xFFF9F6F0),
       appBar: AppBar(
         backgroundColor: primaryGreen,
@@ -188,9 +191,9 @@ class _EducationFeedScreenState extends State<EducationFeedScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Your Registered Crops',
-                          style: TextStyle(
+                        Text(
+                          TranslationService.tr('registered_crops_title'),
+                          style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: primaryGreen,
@@ -210,6 +213,8 @@ class _EducationFeedScreenState extends State<EducationFeedScreen> {
                     }),
                   ],
                 ),
+        );
+      },
     );
   }
 
@@ -312,9 +317,9 @@ class _EducationFeedScreenState extends State<EducationFeedScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _badge(Icons.article_outlined, 'Today\'s Guide', const Color(0xFF2E7D32)),
-                  _badge(Icons.video_library_outlined, 'YouTube Video', const Color(0xFFC62828)),
-                  _badge(Icons.emoji_events_outlined, 'Daily Quiz +100', const Color(0xFFD97706)),
+                  _badge(Icons.article_outlined, TranslationService.tr('todays_guide'), const Color(0xFF2E7D32)),
+                  _badge(Icons.video_library_outlined, TranslationService.tr('youtube_video'), const Color(0xFFC62828)),
+                  _badge(Icons.emoji_events_outlined, TranslationService.tr('daily_quiz_plus'), const Color(0xFFD97706)),
                 ],
               ),
             ],

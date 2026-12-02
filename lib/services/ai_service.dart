@@ -311,12 +311,11 @@ Return ONLY valid JSON in $langName:
       }
 
       final jsonMap = jsonDecode(responseText);
-      final quiz = Quiz.fromJson(jsonMap);
-      quiz.questions.shuffle(); // Only shuffle the questions, options are handled in Question.fromJson
+      final quiz = Quiz.fromJson(jsonMap).shuffled();
       return quiz;
     } catch (e) {
       if (kDebugMode) print('Gemini AI Quiz Gen Error: $e');
-      return _getFallbackQuiz(cropName, currentTopic);
+      return _getFallbackQuiz(cropName, currentTopic).shuffled();
     }
   }
 
@@ -332,13 +331,13 @@ Return ONLY valid JSON in $langName:
         reward: 100,
         estimatedTime: '3 Mins',
         questions: [
-          Question(text: '$cropName की फसल में $topic के लिए सबसे उत्तम वैज्ञानिक विधि क्या है?', options: ['कृषि विश्वविद्यालय द्वारा अनुशंसित सही मात्रा एवं समय पर प्रयोग करना', 'बिना नापे अत्यधिक मात्रा में रासायनिक दवाओं का छिड़काव करना', 'मौसम और खेत की नमी का बिल्कुल ध्यान न देना', 'फसल खराब होने तक किसी भी उपाय को न करना'], correctIndex: 0),
-          Question(text: '$cropName में फफूंद एवं कीट नियंत्रण हेतु कौन सा जैविक उपाय सबसे प्रभावी है?', options: ['ट्राइकोडर्मा से बीज उपचार और नीम का तेल स्प्रे', 'दिन में दो बार भारी मात्रा में रासायनिक कीटनाशक छिड़कना', 'खेत के अंदर फसल अवशेषों को जलाना', 'गंदे नाले के पानी से सिंचाई करना'], correctIndex: 0),
-          Question(text: '$cropName में समय पर पोषण एवं खाद प्रबंधन से क्या लाभ होता है?', options: ['पौधों की जड़ें मजबूत होती हैं और पैदावार मिलती है', 'फसल की कटाई की जरूरत नहीं पड़ती', 'फसल की बाजार कीमत घट जाती है', 'पौधों का विकास रुक जाता है'], correctIndex: 0),
-          Question(text: '$cropName की उपज को सुरक्षित रखने के लिए कितने प्रतिशत नमी होनी चाहिए?', options: ['10% से 12%', '50% से अधिक', '80%', '0%'], correctIndex: 0),
-          Question(text: '$cropName में रासायनिक उर्वरक देने से पहले क्या करना चाहिए?', options: ['मृदा स्वास्थ्य कार्ड (Soil Health Card) से जांच कराना', 'अंधाधुंध यूरिया डालना', 'सभी कीटनाशकों को मिट्टी में मिलाना', 'उर्वरक बंद करके खेत खाली छोड़ना'], correctIndex: 0),
+          Question.shuffled(text: '$cropName की फसल में $topic के लिए सबसे उत्तम वैज्ञानिक विधि क्या है?', options: ['कृषि विश्वविद्यालय द्वारा अनुशंसित सही मात्रा एवं समय पर प्रयोग करना', 'बिना नापे अत्यधिक मात्रा में रासायनिक दवाओं का छिड़काव करना', 'मौसम और खेत की नमी का बिल्कुल ध्यान न देना', 'फसल खराब होने तक किसी भी उपाय को न करना'], correctIndex: 0),
+          Question.shuffled(text: '$cropName में फफूंद एवं कीट नियंत्रण हेतु कौन सा जैविक उपाय सबसे प्रभावी है?', options: ['ट्राइकोडर्मा से बीज उपचार और नीम का तेल स्प्रे', 'दिन में दो बार भारी मात्रा में रासायनिक कीटनाशक छिड़कना', 'खेत के अंदर फसल अवशेषों को जलाना', 'गंदे नाले के पानी से सिंचाई करना'], correctIndex: 0),
+          Question.shuffled(text: '$cropName में समय पर पोषण एवं खाद प्रबंधन से क्या लाभ होता है?', options: ['पौधों की जड़ें मजबूत होती हैं और पैदावार मिलती है', 'फसल की कटाई की जरूरत नहीं पड़ती', 'फसल की बाजार कीमत घट जाती है', 'पौधों का विकास रुक जाता है'], correctIndex: 0),
+          Question.shuffled(text: '$cropName की उपज को सुरक्षित रखने के लिए कितने प्रतिशत नमी होनी चाहिए?', options: ['10% से 12%', '50% से अधिक', '80%', '0%'], correctIndex: 0),
+          Question.shuffled(text: '$cropName में रासायनिक उर्वरक देने से पहले क्या करना चाहिए?', options: ['मृदा स्वास्थ्य कार्ड (Soil Health Card) से जांच कराना', 'अंधाधुंध यूरिया डालना', 'सभी कीटनाशकों को मिट्टी में मिलाना', 'उर्वरक बंद करके खेत खाली छोड़ना'], correctIndex: 0),
         ],
-      );
+      ).shuffled();
     } else if (lang == 'mr') {
       return Quiz(
         title: '$cropName दैनिक प्रश्नमंजुषा: $topic',
@@ -348,13 +347,13 @@ Return ONLY valid JSON in $langName:
         reward: 100,
         estimatedTime: '3 Mins',
         questions: [
-          Question(text: '$cropName च्या पिकात $topic साठी सर्वात उत्तम वैज्ञानिक पद्धत कोणती?', options: ['कृषी विद्यापीठाने शिफारस केलेल्या योग्य प्रमाणात वापरणे', 'कोणत्याही मोजमापाशिवाय रासायनिक औषधांची फवारणी करणे', 'हवामानाकडे लक्ष न देणे', 'पीक खराब होईपर्यंत काहीही न करणे'], correctIndex: 0),
-          Question(text: '$cropName मध्ये कीड नियंत्रणासाठी कोणता जैविक उपाय सर्वात प्रभावी आहे?', options: ['ट्रायकोडर्मा बीजप्रक्रिया आणि कडुनिंब तेल फवारणी', 'दिवसातून दोनदा रासायनिक कीटकनाशके फवारणे', 'शेतात पिकांचे अवशेष जाळणे', 'गटारीच्या पाण्याने सिंचन करणे'], correctIndex: 0),
-          Question(text: '$cropName मध्ये वेळेवर पोषण आणि खत व्यवस्थापनाचा काय फायदा होतो?', options: ['मुळे मजबूत होतात आणि चांगले उत्पादन मिळते', 'पीक कापणीची गरज पडत नाही', 'बाजारभाव कमी होतो', 'पिकाची वाढ थांबते'], correctIndex: 0),
-          Question(text: '$cropName चे उत्पादन सुरक्षित ठेवण्यासाठी किती टक्के ओलावा असावा?', options: ['10% ते 12%', '50% पेक्षा जास्त', '80%', '0%'], correctIndex: 0),
-          Question(text: '$cropName मध्ये रासायनिक खत देण्यापूर्वी काय करावे?', options: ['मृदा आरोग्य पत्रिकेनुसार (Soil Health Card) माती परीक्षण करणे', 'अंधाधुंद युरिया टाकणे', 'सर्व कीटकनाशके जमिनीत मिसळणे', 'खत पूर्णपणे बंद करून शेत रिकामे सोडणे'], correctIndex: 0),
+          Question.shuffled(text: '$cropName च्या पिकात $topic साठी सर्वात उत्तम वैज्ञानिक पद्धत कोणती?', options: ['कृषी विद्यापीठाने शिफारस केलेल्या योग्य प्रमाणात वापरणे', 'कोणत्याही मोजमापाशिवाय रासायनिक औषधांची फवारणी करणे', 'हवामानाकडे लक्ष न देणे', 'पीक खराब होईपर्यंत काहीही न करणे'], correctIndex: 0),
+          Question.shuffled(text: '$cropName मध्ये कीड नियंत्रणासाठी कोणता जैविक उपाय सर्वात प्रभावी आहे?', options: ['ट्रायकोडर्मा बीजप्रक्रिया आणि कडुनिंब तेल फवारणी', 'दिवसातून दोनदा रासायनिक कीटकनाशके फवारणे', 'शेतात पिकांचे अवशेष जाळणे', 'गटारीच्या पाण्याने सिंचन करणे'], correctIndex: 0),
+          Question.shuffled(text: '$cropName मध्ये वेळेवर पोषण आणि खत व्यवस्थापनाचा काय फायदा होतो?', options: ['मुळे मजबूत होतात आणि चांगले उत्पादन मिळते', 'पीक कापणीची गरज पडत नाही', 'बाजारभाव कमी होतो', 'पिकाची वाढ थांबते'], correctIndex: 0),
+          Question.shuffled(text: '$cropName चे उत्पादन सुरक्षित ठेवण्यासाठी किती टक्के ओलावा असावा?', options: ['10% ते 12%', '50% पेक्षा जास्त', '80%', '0%'], correctIndex: 0),
+          Question.shuffled(text: '$cropName मध्ये रासायनिक खत देण्यापूर्वी काय करावे?', options: ['मृदा आरोग्य पत्रिकेनुसार (Soil Health Card) माती परीक्षण करणे', 'अंधाधुंद युरिया टाकणे', 'सर्व कीटकनाशके जमिनीत मिसळणे', 'खत पूर्णपणे बंद करून शेत रिकामे सोडणे'], correctIndex: 0),
         ],
-      );
+      ).shuffled();
     } else {
       return Quiz(
         title: '$cropName Daily Quiz: $topic',
@@ -364,13 +363,13 @@ Return ONLY valid JSON in $langName:
         reward: 100,
         estimatedTime: '3 Mins',
         questions: [
-          Question(text: 'What is the best scientific method for $topic in $cropName?', options: ['Using recommended quantities at the right time', 'Spraying excess chemicals without measuring', 'Ignoring weather and soil moisture', 'Doing nothing until the crop fails'], correctIndex: 0),
-          Question(text: 'Which organic method is most effective for pest control in $cropName?', options: ['Seed treatment with Trichoderma and Neem oil spray', 'Spraying heavy chemicals twice a day', 'Burning crop residues inside the field', 'Irrigating with drainage water'], correctIndex: 0),
-          Question(text: 'What is the benefit of timely nutrition and fertilizer management in $cropName?', options: ['Roots become stronger and yield increases', 'Harvesting is not required', 'Market price of the crop decreases', 'Plant growth stops completely'], correctIndex: 0),
-          Question(text: 'What percentage of moisture is ideal for safe storage of $cropName yield?', options: ['10% to 12%', 'More than 50%', '80%', '0%'], correctIndex: 0),
-          Question(text: 'What should a farmer do before applying chemical fertilizers to $cropName?', options: ['Get a soil test done (Soil Health Card)', 'Apply urea blindly', 'Mix all pesticides directly into the soil', 'Stop all fertilizers and leave the field empty'], correctIndex: 0),
+          Question.shuffled(text: 'What is the best scientific method for $topic in $cropName?', options: ['Using recommended quantities at the right time', 'Spraying excess chemicals without measuring', 'Ignoring weather and soil moisture', 'Doing nothing until the crop fails'], correctIndex: 0),
+          Question.shuffled(text: 'Which organic method is most effective for pest control in $cropName?', options: ['Seed treatment with Trichoderma and Neem oil spray', 'Spraying heavy chemicals twice a day', 'Burning crop residues inside the field', 'Irrigating with drainage water'], correctIndex: 0),
+          Question.shuffled(text: 'What is the benefit of timely nutrition and fertilizer management in $cropName?', options: ['Roots become stronger and yield increases', 'Harvesting is not required', 'Market price of the crop decreases', 'Plant growth stops completely'], correctIndex: 0),
+          Question.shuffled(text: 'What percentage of moisture is ideal for safe storage of $cropName yield?', options: ['10% to 12%', 'More than 50%', '80%', '0%'], correctIndex: 0),
+          Question.shuffled(text: 'What should a farmer do before applying chemical fertilizers to $cropName?', options: ['Get a soil test done (Soil Health Card)', 'Apply urea blindly', 'Mix all pesticides directly into the soil', 'Stop all fertilizers and leave the field empty'], correctIndex: 0),
         ],
-      );
+      ).shuffled();
     }
   }
 
@@ -380,154 +379,162 @@ Return ONLY valid JSON in $langName:
     if (lower.contains('cotton') || lower.contains('कपास')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=cprItIF0Esw',
+          'https://www.youtube.com/watch?v=EHW8_RDL3NM',
           'https://www.youtube.com/watch?v=cprItIF0Esw',
         ],
         'titles': [
           'कपास की वैज्ञानिक खेती एवं अधिक उत्पादन की तकनीक (Hindi Video)',
-          'कपास में गुलाबी सुंडी और रस चूसक कीटों का पक्का इलाज (Hindi Video)',
+          'कपास में कीट नियंत्रण और समेकित खेती का पक्का तरीका (Hindi Video)',
         ],
       };
     } else if (lower.contains('soybean') || lower.contains('सोयाबीन')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
-          'https://www.youtube.com/watch?v=koWzEDnChFQ',
+          'https://www.youtube.com/watch?v=rH1kpw3Luj8',
+          'https://www.youtube.com/watch?v=JSXc6rX6_64',
         ],
         'titles': [
           'सोयाबीन की उन्नत खेती, बीज उपचार एवं खाद प्रबंधन (Hindi Video)',
-          'सोयाबीन में खरपतवार नियंत्रण और इल्ली की रोकथाम (Hindi Video)',
+          'सोयाबीन के लिए जैविक खाद एवं वर्मीकम्पोस्ट तकनीक (Hindi Video)',
         ],
       };
     } else if (lower.contains('sugarcane') || lower.contains('गन्ना')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=Yt4N8rr8GZ0',
-          'https://www.youtube.com/watch?v=jkKEfsrpBWE',
+          'https://www.youtube.com/watch?v=OiRwe_0BBXw',
+          'https://www.youtube.com/watch?v=bHRRdV5Pi9o',
         ],
         'titles': [
           'गन्ने की ट्रेंच विधि से बुवाई और बंपर पैदावार तकनीक (Hindi Video)',
-          'गन्ने में पेड़ी प्रबंधन एवं पहली सिंचाई व खाद का समय (Hindi Video)',
+          'गन्ने में ड्रिप सिंचाई एवं पहली खाद का सही समय (Hindi Video)',
         ],
       };
     } else if (lower.contains('wheat') || lower.contains('गेहूं')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=koWzEDnChFQ',
-          'https://www.youtube.com/watch?v=Yt4N8rr8GZ0',
+          'https://www.youtube.com/watch?v=3SQ3l3fJ3gQ',
+          'https://www.youtube.com/watch?v=bHRRdV5Pi9o',
         ],
         'titles': [
           'गेहूं की वैज्ञानिक बुवाई, टॉप किस्में एवं अधिक कल्ले (Hindi Video)',
-          'गेहूं में पहली सिंचाई और पीला रतुआ रोग से बचाव (Hindi Video)',
+          'गेहूं में पहली सिंचाई और जल प्रबंधन तकनीक (Hindi Video)',
         ],
       };
     } else if (lower.contains('rice') || lower.contains('paddy') || lower.contains('धान')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=cprItIF0Esw',
-          'https://www.youtube.com/watch?v=Yt4N8rr8GZ0',
+          'https://www.youtube.com/watch?v=VjSzYPYVm84',
+          'https://www.youtube.com/watch?v=2KzBCviawuM',
         ],
         'titles': [
-          'धान की श्री विधि और कम पानी में बंपर धान उत्पादन (Hindi Video)',
-          'धान में तना छेदक और शीथ ब्लाइट रोग का अचूक उपचार (Hindi Video)',
+          'धान की आधुनिक रोपाई और अधिक उत्पादन तकनीक (Hindi Video)',
+          'धान के साथ एकीकृत कृषि प्रणाली से दोगुनी कमाई (Hindi Video)',
         ],
       };
     } else if (lower.contains('turmeric') || lower.contains('हल्दी')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=Yt4N8rr8GZ0',
+          'https://www.youtube.com/watch?v=db_l30Ojq58',
           'https://www.youtube.com/watch?v=koWzEDnChFQ',
         ],
         'titles': [
-          'हल्दी की वैज्ञानिक खेती और कंद सड़न रोग से बचाव (Hindi Video)',
-          'हल्दी में कंद का आकार बढ़ाने के लिए खाद और पोषण (Hindi Video)',
+          'हल्दी की वैज्ञानिक खेती और आधुनिक कटाई तकनीक (Hindi Video)',
+          'हल्दी की खेती से अधिक मुनाफा और कंद विकास के उपाय (Hindi Video)',
         ],
       };
     } else if (lower.contains('onion') || lower.contains('प्याज')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=koWzEDnChFQ',
-          'https://www.youtube.com/watch?v=jkKEfsrpBWE',
+          'https://www.youtube.com/watch?v=buGcQmvOpqs',
+          'https://www.youtube.com/watch?v=bHRRdV5Pi9o',
         ],
         'titles': [
-          'प्याज की उन्नत नर्सरी, रोपाई विधि एवं खरपतवार नियंत्रण (Hindi Video)',
-          'प्याज में थ्रिप्स कीट, जलेबी रोग और भंडारण के उपाय (Hindi Video)',
+          'प्याज की उन्नत नर्सरी, रोपाई विधि एवं देखभाल (Hindi Video)',
+          'प्याज में ड्रिप सिंचाई और उत्पादन बढ़ाने के उपाय (Hindi Video)',
         ],
       };
     } else if (lower.contains('mustard') || lower.contains('सरसों')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=Yt4N8rr8GZ0',
+          'https://www.youtube.com/watch?v=C_bU1HRpQ3A',
           'https://www.youtube.com/watch?v=cprItIF0Esw',
         ],
         'titles': [
-          'सरसों की वैज्ञानिक बुवाई और तेल की मात्रा बढ़ाने के उपाय (Hindi Video)',
-          'सरसों में मोयला (माहू) कीट का जैविक और रासायनिक उपचार (Hindi Video)',
+          'सरसों की वैज्ञानिक बुवाई और अधिक तेल उत्पादन के उपाय (Hindi Video)',
+          'सरसों में समेकित फसल और पोषण प्रबंधन (Hindi Video)',
         ],
       };
     } else if (lower.contains('coconut') || lower.contains('नारियल')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=cprItIF0Esw',
-          'https://www.youtube.com/watch?v=cprItIF0Esw',
+          'https://www.youtube.com/watch?v=ra3hqq3KG_E',
+          'https://www.youtube.com/watch?v=bHRRdV5Pi9o',
         ],
         'titles': [
           'नारियल के पेड़ की देखभाल, थाला प्रबंधन एवं खाद (Hindi Video)',
-          'नारियल में गेंडा भृंग और सफेद मक्खी का जैविक नियंत्रण (Hindi Video)',
+          'नारियल बागान में ड्रिप सिंचाई और जैविक पोषण (Hindi Video)',
         ],
       };
     } else if (lower.contains('banana') || lower.contains('केला')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
-          'https://www.youtube.com/watch?v=koWzEDnChFQ',
+          'https://www.youtube.com/watch?v=cgprl5nOZgI',
+          'https://www.youtube.com/watch?v=bHRRdV5Pi9o',
         ],
         'titles': [
-          'टिशू कल्चर केले की घनी रोपाई एवं अधिक उत्पादन विधि (Hindi Video)',
-          'केले में घार की सुरक्षा और सिगाटोका पत्ती धब्बा रोग नियंत्रण (Hindi Video)',
+          'टिशू कल्चर केले की उन्नत खेती एवं अधिक उत्पादन विधि (Hindi Video)',
+          'केले में ड्रिप सिंचाई और खाद प्रबंधन (Hindi Video)',
         ],
       };
     } else if (lower.contains('maize') || lower.contains('corn') || lower.contains('मक्का')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
+          'https://www.youtube.com/watch?v=rs_RA2TLunw',
+          'https://www.youtube.com/watch?v=SRIiH6l43NU',
         ],
         'titles': [
-          'मक्का की उन्नत खेती और फॉल आर्मीवर्म सुंडी का खात्मा (Hindi Video)',
+          'मक्का की उन्नत खेती और सहफसली तकनीक (Hindi Video)',
+          'मक्का में कीट एवं रोग नियंत्रण का संपूर्ण मार्गदर्शन (Hindi Video)',
         ],
       };
     } else if (lower.contains('spice') || lower.contains('pepper') || lower.contains('मिर्च') || lower.contains('मसाले')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=koWzEDnChFQ',
+          'https://www.youtube.com/watch?v=cprItIF0Esw',
+          'https://www.youtube.com/watch?v=JSXc6rX6_64',
         ],
         'titles': [
-          'जैविक मसालों और काली मिर्च की खेती एवं रोग प्रबंधन (Hindi Video)',
+          'जैविक मसालों की खेती एवं एकीकृत प्रबंधन (Hindi Video)',
+          'मसाला फसलों के लिए जैविक कम्पोस्ट खाद (Hindi Video)',
         ],
       };
     } else if (lower.contains('coffee') || lower.contains('कॉफी')) {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
+          'https://www.youtube.com/watch?v=cprItIF0Esw',
+          'https://www.youtube.com/watch?v=JSXc6rX6_64',
         ],
         'titles': [
-          'छायादार कॉफी बागान की देखभाल और बेरी बोरर नियंत्रण (Hindi Video)',
+          'कॉफी बागान की देखभाल और समेकित कृषि मॉडल (Hindi Video)',
+          'बागानों के लिए जैविक खाद और पोषण प्रबंधन (Hindi Video)',
         ],
       };
     } else if (lower.contains('rubber') || lower.contains('रबर')) {
       return {
         'urls': [
           'https://www.youtube.com/watch?v=jkKEfsrpBWE',
+          'https://www.youtube.com/watch?v=cprItIF0Esw',
         ],
         'titles': [
-          'रबर टैपिंग की सही तकनीक और बारिश में रेन गार्डिंग (Hindi Video)',
+          'आधुनिक कृषि एवं बागान देखभाल तकनीक (Hindi Video)',
+          'बागान प्रबंधन एवं टिकाऊ खेती मॉडल (Hindi Video)',
         ],
       };
     } else {
       return {
         'urls': [
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
-          'https://www.youtube.com/watch?v=2KzBCviawuM',
+          'https://www.youtube.com/watch?v=cprItIF0Esw',
+          'https://www.youtube.com/watch?v=SRIiH6l43NU',
         ],
         'titles': [
           '$cropName की वैज्ञानिक खेती और अधिक उपज तकनीक (Hindi Video)',

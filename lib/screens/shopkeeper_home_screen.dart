@@ -1,7 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:convert';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:integrated_agri_hub/services/user_service.dart';
 import 'package:integrated_agri_hub/services/translation_service.dart';
@@ -23,7 +24,8 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
   String _shopName = 'Loading...';
   String _shopEmail = '';
   int _greenCoinsReceived = 0;
-  double _todaySales = 0.0; // Dummy value or fetched
+  double _todaySales = 0.0;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _shopSub;
 
   @override
   void initState() {
@@ -31,13 +33,23 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
     _fetchUserData();
   }
 
+  @override
+  void dispose() {
+    _shopSub?.cancel();
+    super.dispose();
+  }
+
   void _fetchUserData() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      var doc = await FirebaseFirestore.instance.collection('shopkeepers').doc(user.uid).get();
-      if (!doc.exists) {
-        doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      }
+    if (user == null) return;
+
+    final shopRef = FirebaseFirestore.instance.collection('shopkeepers').doc(user.uid);
+    final initialDoc = await shopRef.get();
+    final targetRef = initialDoc.exists
+        ? shopRef
+        : FirebaseFirestore.instance.collection('users').doc(user.uid);
+
+    _shopSub = targetRef.snapshots().listen((doc) {
       if (mounted && doc.exists && doc.data() != null) {
         final data = doc.data()!;
         setState(() {
@@ -47,21 +59,21 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
           _todaySales = (data['todaySales'] as num?)?.toDouble() ?? 0.0;
         });
       }
-    }
+    });
   }
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Log Out'),
-        content: const Text('Are you sure you want to log out?'),
+        title: Text(TranslationService.tr('logout')),
+        content: Text(TranslationService.tr('logout_confirm')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(TranslationService.tr('cancel'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log Out'),
+            child: Text(TranslationService.tr('logout')),
           ),
         ],
       ),
@@ -101,17 +113,14 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
             color: Colors.white,
             elevation: 12,
             shadowColor: Colors.black26,
-            child: SizedBox(
-              height: 64,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(Icons.home_outlined, Icons.home, TranslationService.tr('home'), 0),
-                  _buildNavItem(Icons.storefront_outlined, Icons.storefront, TranslationService.tr('market'), 1),
-                  _buildNavItem(Icons.history_outlined, Icons.history, TranslationService.tr('history'), 2),
-                  _buildNavItem(Icons.qr_code_outlined, Icons.qr_code, TranslationService.tr('my_qr'), 3),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(child: _buildNavItem(Icons.home_outlined, Icons.home, TranslationService.tr('home'), 0)),
+                Expanded(child: _buildNavItem(Icons.storefront_outlined, Icons.storefront, TranslationService.tr('market'), 1)),
+                Expanded(child: _buildNavItem(Icons.history_outlined, Icons.history, TranslationService.tr('history'), 2)),
+                Expanded(child: _buildNavItem(Icons.qr_code_outlined, Icons.qr_code, TranslationService.tr('my_qr'), 3)),
+              ],
             ),
           ),
         );
@@ -124,15 +133,23 @@ class _ShopkeeperHomeScreenState extends State<ShopkeeperHomeScreen> {
     return GestureDetector(
       onTap: () => setState(() => _currentIndex = index),
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 72,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(sel ? activeIcon : icon, color: sel ? _kGreen : Colors.grey.shade400, size: 24),
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(color: sel ? _kGreen : Colors.grey.shade400, fontWeight: sel ? FontWeight.bold : FontWeight.w500, fontSize: 11)),
+            const SizedBox(height: 3),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: sel ? _kGreen : Colors.grey.shade400, fontWeight: sel ? FontWeight.bold : FontWeight.w500, fontSize: 11),
+              ),
+            ),
           ],
         ),
       ),
@@ -168,9 +185,28 @@ class _HomeView extends StatelessWidget {
                     Text('$shopName \u{1F4C8}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
                   ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.redAccent),
-                  onPressed: onLogout,
+                Row(
+                  children: [
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.translate_rounded, color: _kDarkGreen),
+                      tooltip: TranslationService.tr('language'),
+                      onSelected: (lang) async {
+                        TranslationService().setLanguage(lang);
+                        try {
+                          await UserService().updateProfile({'language': lang});
+                        } catch (_) {}
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'English', child: Text('English')),
+                        PopupMenuItem(value: 'Hindi (हिंदी)', child: Text('Hindi (हिंदी)')),
+                        PopupMenuItem(value: 'Marathi (मराठी)', child: Text('Marathi (मराठी)')),
+                      ],
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.logout, color: Colors.redAccent),
+                      onPressed: onLogout,
+                    ),
+                  ],
                 )
               ],
             ),
@@ -326,9 +362,9 @@ class _MarketViewState extends State<_MarketView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Text('Market & Discounts', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Text(TranslationService.tr('market_discounts'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24.0),
@@ -398,6 +434,7 @@ class _HistoryView extends StatefulWidget {
 class _HistoryViewState extends State<_HistoryView> {
   List<Map<String, dynamic>> _transactions = [];
   bool _loading = true;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _historySub;
 
   @override
   void initState() {
@@ -405,23 +442,38 @@ class _HistoryViewState extends State<_HistoryView> {
     _loadHistory();
   }
 
+  @override
+  void dispose() {
+    _historySub?.cancel();
+    super.dispose();
+  }
+
   void _loadHistory() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    
-    FirebaseFirestore.instance
-      .collection('green_coin_transactions')
-      .where('receiver_id', isEqualTo: uid)
-      .orderBy('timestamp', descending: true)
-      .snapshots()
-      .listen((snap) {
-        if (!mounted) return;
-        final list = snap.docs.map((doc) => doc.data()).toList();
-        setState(() {
-          _transactions = list;
-          _loading = false;
+    if (uid == null) {
+      setState(() => _loading = false);
+      return;
+    }
+
+    _historySub = FirebaseFirestore.instance
+        .collection('green_coin_transactions')
+        .where('receiver_id', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      final list = snap.docs.map((doc) => doc.data()).toList()
+        ..sort((a, b) {
+          final tsA = (a['timestamp'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+          final tsB = (b['timestamp'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+          return tsB.compareTo(tsA);
         });
+      setState(() {
+        _transactions = list;
+        _loading = false;
       });
+    }, onError: (_) {
+      if (mounted) setState(() => _loading = false);
+    });
   }
 
   @override
@@ -431,21 +483,22 @@ class _HistoryViewState extends State<_HistoryView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Text('Transaction History', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Text(TranslationService.tr('transaction_history'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kDarkGreen)),
           ),
           Expanded(
-            child: _transactions.isEmpty ? const Center(child: Text("No transactions yet.")) : ListView.builder(
+            child: _transactions.isEmpty ? Center(child: Text(TranslationService.tr('no_transactions_yet'))) : ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: _transactions.length,
               itemBuilder: (context, index) {
                 final tx = _transactions[index];
-                final name = tx['sender_name'] ?? 'Unknown Farmer';
+                final rawName = (tx['sender_name'] ?? '').toString().trim();
+                final name = rawName.isEmpty ? 'Unknown Farmer' : rawName;
                 final coins = tx['amount_coins'] ?? 0;
                 final rs = tx['equivalent_inr'] ?? 0;
                 final ts = (tx['timestamp'] as Timestamp?)?.toDate();
-                final timeStr = ts != null ? '${ts.day}/${ts.month}/${ts.year} ${ts.hour}:${ts.minute.toString().padLeft(2, '0')}' : 'Unknown Time';
+                final timeStr = ts != null ? '${ts.day}/${ts.month}/${ts.year} ${ts.hour}:${ts.minute.toString().padLeft(2, '0')}' : 'Just now';
 
                 return Column(
                   children: [
@@ -453,7 +506,7 @@ class _HistoryViewState extends State<_HistoryView> {
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         backgroundColor: _kLightGreen,
-                        child: Text(name.toString().substring(0, 1), style: const TextStyle(color: _kGreen, fontWeight: FontWeight.bold)),
+                        child: Text(name[0].toUpperCase(), style: const TextStyle(color: _kGreen, fontWeight: FontWeight.bold)),
                       ),
                       title: Text(name.toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                       subtitle: Text(timeStr, style: const TextStyle(color: Colors.grey, fontSize: 12)),
@@ -495,7 +548,7 @@ class _MyQRView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Store QR Code', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _kDarkGreen)),
+              Text(TranslationService.tr('store_qr_code'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _kDarkGreen)),
               const SizedBox(height: 16),
               const Text('Farmers will scan this QR Code from their app to instantly transfer Green Coins to your wallet.',
                 textAlign: TextAlign.center,

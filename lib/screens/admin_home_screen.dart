@@ -81,10 +81,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
       final query = _marketSearchQuery.toLowerCase();
       return item.cropName.toLowerCase().contains(query) ||
           item.mandiName.toLowerCase().contains(query) ||
-          item.district.toLowerCase().contains(query);
+          item.district.toLowerCase().contains(query) ||
+          item.state.toLowerCase().contains(query);
     }).toList();
 
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
         flexibleSpace: Container(
@@ -176,8 +180,27 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
           ],
         ),
         actions: [
+          PopupMenuButton<String>(
+            tooltip: TranslationService.tr('language'),
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.translate_rounded, color: Colors.white, size: 18),
+            ),
+            onSelected: (lang) {
+              TranslationService().setLanguage(lang);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'English', child: Text('English')),
+              PopupMenuItem(value: 'Hindi (हिंदी)', child: Text('Hindi (हिंदी)')),
+              PopupMenuItem(value: 'Marathi (मराठी)', child: Text('Marathi (मराठी)')),
+            ],
+          ),
           IconButton(
-            tooltip: 'Sign Out',
+            tooltip: TranslationService.tr('logout'),
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
@@ -214,6 +237,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
           ],
         ),
       ),
+        );
+      },
     );
   }
 
@@ -288,7 +313,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Broadcast official Government APMC mandi rates across all connected farmer and buyer devices instantaneously.',
+                  'Broadcast official Government APMC mandi rates across all connected farmer and buyer devices instantaneously. CSV format: Crop, Mandi, District/City, Price, State',
                   style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), height: 1.3),
                 ),
                 const SizedBox(height: 14),
@@ -337,26 +362,63 @@ class _AdminHomeScreenState extends State<AdminHomeScreen>
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       onPressed: () async {
-                        const sampleCsv = '''Crop,Mandi,District,Price
-Cotton (Kapas),Nagpur APMC,Nagpur,7650
-Soybean,Latur APMC,Latur,4950
-Sugarcane,Kolhapur Mandi,Kolhapur,3200
-Turmeric,Sangli APMC,Sangli,14100
-Onion,Lasalgaon Mandi,Nashik,2250''';
-                        final count = await _adminService.importMarketPricesFromCsv(sampleCsv);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Loaded $count sample mandi rates into Firebase!'),
-                              backgroundColor: const Color(0xFF059669),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          );
+                        const sampleCsv = '''Crop,Mandi,District,Price,State
+Cotton (Kapas),Nagpur APMC,Nagpur,7650,Maharashtra
+Soybean,Latur APMC,Latur,4950,Maharashtra
+Sugarcane,Kolhapur Mandi,Kolhapur,3200,Maharashtra
+Turmeric,Sangli APMC,Sangli,14100,Maharashtra
+Onion,Lasalgaon Mandi,Nashik,2250,Maharashtra
+Pomegranate,Solapur APMC,Solapur,9200,Maharashtra
+Tomato,Pune APMC,Pune,1450,Maharashtra
+Wheat,Ludhiana Mandi,Ludhiana,2550,Punjab
+Coconut,Kochi Mandi,Kochi,3400,Kerala''';
+                        try {
+                          final count = await _adminService.importMarketPricesFromCsv(sampleCsv);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Loaded $count sample mandi rates into Firebase!'),
+                                backgroundColor: const Color(0xFF059669),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to load sample rates: $e'),
+                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
                         }
                       },
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      elevation: 1,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                    label: const Text(
+                      'Add Mandi Price (State & City)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    onPressed: _showAddMandiPriceDialog,
+                  ),
                 ),
               ],
             ),
@@ -410,7 +472,7 @@ Onion,Lasalgaon Mandi,Nashik,2250''';
           TextField(
             onChanged: (val) => setState(() => _marketSearchQuery = val),
             decoration: InputDecoration(
-              hintText: 'Search commodity, APMC mandi, or district...',
+              hintText: 'Search commodity, APMC mandi, city, or state...',
               hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
               prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF1E3A8A)),
               filled: true,
@@ -494,7 +556,7 @@ Onion,Lasalgaon Mandi,Nashik,2250''';
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${item.mandiName} • ${item.district}',
+                  '${item.mandiName} • ${item.district}, ${item.state}',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -541,22 +603,251 @@ Onion,Lasalgaon Mandi,Nashik,2250''';
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
               final newPrice = double.tryParse(priceTextController.text) ?? item.currentPrice;
-              _adminService.updateMarketPrice(item.id, newPrice);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Updated ${item.cropName} to ₹${newPrice.toStringAsFixed(0)}'),
-                  backgroundColor: const Color(0xFF059669),
-                  duration: const Duration(seconds: 2),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              );
+              try {
+                await _adminService.updateMarketPrice(item.id, newPrice);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Updated ${item.cropName} to ₹${newPrice.toStringAsFixed(0)}'),
+                      backgroundColor: const Color(0xFF059669),
+                      duration: const Duration(seconds: 2),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to update price: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAddMandiPriceDialog() {
+    final formKey = GlobalKey<FormState>();
+    String selectedState = 'Maharashtra';
+    String selectedUnit = 'Quintal';
+    final customStateCtrl = TextEditingController();
+    final districtCtrl = TextEditingController();
+    final mandiCtrl = TextEditingController();
+    final cropCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    bool saving = false;
+
+    const states = [
+      'Maharashtra',
+      'Punjab',
+      'Kerala',
+      'Gujarat',
+      'Madhya Pradesh',
+      'Karnataka',
+      'Other',
+    ];
+    const units = ['Quintal', 'Ton', 'Kg'];
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.add_business_rounded, color: Color(0xFF1E3A8A)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Add Mandi Rate',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F2744),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedState,
+                    decoration: InputDecoration(
+                      labelText: 'State',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                    items: states.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    onChanged: (v) {
+                      if (v != null) setDlgState(() => selectedState = v);
+                    },
+                  ),
+                  if (selectedState == 'Other') ...[
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: customStateCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Enter State Name',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      ),
+                      validator: (v) =>
+                          selectedState == 'Other' && (v == null || v.trim().isEmpty)
+                              ? 'Enter state name'
+                              : null,
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: districtCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'District / City (e.g. Pune, Nashik)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Enter district or city' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: mandiCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Mandi Name (e.g. Pune APMC)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Enter mandi name' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: cropCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Crop / Commodity (e.g. Onion, Soybean)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Enter crop name' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextFormField(
+                          controller: priceCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(
+                            labelText: 'Price (₹)',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          ),
+                          validator: (v) {
+                            final p = double.tryParse((v ?? '').trim());
+                            if (p == null || p <= 0) return 'Valid price';
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: selectedUnit,
+                          decoration: InputDecoration(
+                            labelText: 'Unit',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                          ),
+                          items: units.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+                          onChanged: (v) {
+                            if (v != null) setDlgState(() => selectedUnit = v);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF059669),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDlgState(() => saving = true);
+                      final effectiveState =
+                          selectedState == 'Other' ? customStateCtrl.text.trim() : selectedState;
+                      final parsedPrice = double.parse(priceCtrl.text.trim());
+                      try {
+                        await _adminService.addMarketPrice(
+                          cropName: cropCtrl.text.trim(),
+                          mandiName: mandiCtrl.text.trim(),
+                          district: districtCtrl.text.trim(),
+                          state: effectiveState,
+                          price: parsedPrice,
+                          unit: selectedUnit,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Added ${cropCtrl.text.trim()} (${districtCtrl.text.trim()}, $effectiveState) at ₹${parsedPrice.toStringAsFixed(0)}/$selectedUnit',
+                              ),
+                              backgroundColor: const Color(0xFF059669),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDlgState(() => saving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to add mandi price: $e'),
+                              backgroundColor: Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Add Rate', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
       ),
     );
   }

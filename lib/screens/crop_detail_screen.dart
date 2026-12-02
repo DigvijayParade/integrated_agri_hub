@@ -3,6 +3,7 @@ import '../models/crop_education_data.dart';
 import '../widgets/text_audio_panel.dart';
 import '../widgets/media_panel.dart';
 import '../services/ai_service.dart';
+import '../services/translation_service.dart';
 
 class CropDetailScreen extends StatefulWidget {
   final CropEducationData cropData;
@@ -49,18 +50,21 @@ class _CropDetailScreenState extends State<CropDetailScreen> {
   Widget build(BuildContext context) {
     const primaryGreen = Color(0xFF2A5934);
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF9F6F0),
-        appBar: AppBar(
-          backgroundColor: primaryGreen,
-          foregroundColor: Colors.white,
-          elevation: 2,
-          title: Text(
-            '${_currentData.cropName} Education',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
+    return ListenableBuilder(
+      listenable: TranslationService(),
+      builder: (context, _) {
+        return DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            backgroundColor: const Color(0xFFF9F6F0),
+            appBar: AppBar(
+              backgroundColor: primaryGreen,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              title: Text(
+                '${_currentData.cropName} ${TranslationService.tr('education')}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
           actions: [
             if (_isGenerating)
               const Center(
@@ -92,15 +96,15 @@ class _CropDetailScreenState extends State<CropDetailScreen> {
                 },
               ),
           ],
-          bottom: const TabBar(
-            indicatorColor: Color(0xFFFBBF24),
+          bottom: TabBar(
+            indicatorColor: const Color(0xFFFBBF24),
             indicatorWeight: 3,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             tabs: [
-              Tab(icon: Icon(Icons.article), text: 'AI Farming Guide'),
-              Tab(icon: Icon(Icons.video_library), text: 'Video Tutorials'),
+              Tab(icon: const Icon(Icons.article), text: TranslationService.tr('ai_farming_guide')),
+              Tab(icon: const Icon(Icons.video_library), text: TranslationService.tr('video_tutorials')),
             ],
           ),
         ),
@@ -110,7 +114,9 @@ class _CropDetailScreenState extends State<CropDetailScreen> {
             MediaPanel(cropData: _currentData),
           ],
         ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

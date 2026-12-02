@@ -42,6 +42,7 @@ class _YoutubePlayerWidgetState extends State<YoutubePlayerWidget> {
           mute: false,
           enableCaption: true,
           captionLanguage: 'hi',
+          origin: 'https://www.youtube-nocookie.com',
         ),
       );
     }
@@ -57,9 +58,9 @@ class _YoutubePlayerWidgetState extends State<YoutubePlayerWidget> {
 
   void _openExternalYoutube() async {
     final uri = Uri.parse(widget.videoUrl);
-    if (await canLaunchUrl(uri)) {
+    try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    } catch (_) {}
   }
 
   @override

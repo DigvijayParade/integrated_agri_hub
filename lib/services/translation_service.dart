@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:translator/translator.dart';
 import 'package:integrated_agri_hub/services/tts_service.dart';
 
 enum AppLanguage { english, hindi, marathi }
@@ -846,7 +847,222 @@ class TranslationService extends ChangeNotifier {
       'hi': 'दिन',
       'mr': 'दिवस',
     },
+    'uploading_proof': {
+      'en': 'Uploading proof...',
+      'hi': 'प्रमाण अपलोड हो रहा है...',
+      'mr': 'पुरावा अपलोड होत आहे...',
+    },
+    'next': {
+      'en': 'Next',
+      'hi': 'अगला',
+      'mr': 'पुढे',
+    },
+    'quiz_completed': {
+      'en': 'Quiz Completed!',
+      'hi': 'क्विज़ पूर्ण हुई!',
+      'mr': 'प्रश्नमंजुषा पूर्ण झाली!',
+    },
+    'back_to_education': {
+      'en': 'Back to Education',
+      'hi': 'शिक्षा अनुभाग पर वापस जाएं',
+      'mr': 'शिक्षण विभागाकडे परत जा',
+    },
+    'generating_ai_quiz': {
+      'en': 'Generating AI Quiz',
+      'hi': 'AI क्विज़ तैयार की जा रही है',
+      'mr': 'AI प्रश्नमंजुषा तयार होत आहे',
+    },
+    'analyzing_lesson': {
+      'en': "Analyzing today's lesson...",
+      'hi': 'आज के पाठ का विश्लेषण हो रहा है...',
+      'mr': 'आजच्या धड्याचे विश्लेषण सुरू आहे...',
+    },
+    'not_started': {
+      'en': 'Not Started',
+      'hi': 'शुरू नहीं हुआ',
+      'mr': 'सुरू केलेले नाही',
+    },
+    'under_admin_review': {
+      'en': 'Under Admin Review',
+      'hi': 'अधिकारी समीक्षा जारी',
+      'mr': 'अधिकारी तपासणी सुरू आहे',
+    },
+    'verified_approved': {
+      'en': 'Verified & Approved',
+      'hi': 'सत्यापित एवं स्वीकृत',
+      'mr': 'तपासलेले आणि मंजूर',
+    },
+    'aadhaar_verified': {
+      'en': 'Aadhaar Verified',
+      'hi': 'आधार सत्यापित',
+      'mr': 'आधार पडताळणी पूर्ण',
+    },
+    'aadhaar_locked_note': {
+      'en': 'Name & Phone are Aadhaar-locked. Tap to request OTP re-verification.',
+      'hi': 'नाम और फ़ोन आधार से लॉक हैं। OTP पुनः सत्यापन के लिए टैप करें।',
+      'mr': 'नाव व फोन आधारशी जोडलेले आहेत. OTP पडताळणीसाठी टॅप करा.',
+    },
+    'dbt_bank_active': {
+      'en': 'DBT Bank Status: Active',
+      'hi': 'DBT बैंक स्थिति: सक्रिय',
+      'mr': 'DBT बँक स्थिती: सक्रिय',
+    },
+    'dbt_enabled_desc': {
+      'en': 'Direct Benefit Transfers enabled for your account',
+      'hi': 'आपके खाते के लिए प्रत्यक्ष लाभ अंतरण (DBT) सक्षम है',
+      'mr': 'तुमच्या खात्यासाठी थेट लाभ हस्तांतरण (DBT) सुरू आहे',
+    },
+    'farm_details': {
+      'en': 'Farm Details',
+      'hi': 'खेत का विवरण',
+      'mr': 'शेतीचा तपशील',
+    },
+    'primary_district': {
+      'en': 'Primary District',
+      'hi': 'मुख्य ज़िला',
+      'mr': 'मुख्य जिल्हा',
+    },
+    'farm_size_label': {
+      'en': 'Farm Size',
+      'hi': 'खेत का आकार',
+      'mr': 'शेताचा आकार',
+    },
+    'acres': {
+      'en': 'Acres',
+      'hi': 'एकड़',
+      'mr': 'एकर',
+    },
+    'not_specified': {
+      'en': 'Not Specified',
+      'hi': 'उल्लेखित नहीं',
+      'mr': 'नमूद केलेले नाही',
+    },
+    'green_coins_wallet': {
+      'en': 'Green Coins Wallet',
+      'hi': 'ग्रीन कॉइन्स वॉलेट',
+      'mr': 'ग्रीन कॉइन्स वॉलेट',
+    },
+    'transaction_history': {
+      'en': 'Transaction History',
+      'hi': 'लेनदेन इतिहास',
+      'mr': 'व्यवहार इतिहास',
+    },
+    'scan_qr_code': {
+      'en': 'Scan QR Code',
+      'hi': 'QR कोड स्कैन करें',
+      'mr': 'QR कोड स्कॅन करा',
+    },
+    'scan_shopkeeper_qr_sub': {
+      'en': 'Scan shopkeeper QR to transact',
+      'hi': 'लेनदेन के लिए दुकानदार का QR स्कैन करें',
+      'mr': 'व्यवहारासाठी दुकानदाराचा QR स्कॅन करा',
+    },
+    'logout_confirm': {
+      'en': 'Are you sure you want to log out of KrishiVed?',
+      'hi': 'क्या आप वाकई कृषिवेद से लॉग आउट करना चाहते हैं?',
+      'mr': 'तुम्हाला खरोखर कृषिवेद मधून लॉग आउट करायचे आहे का?',
+    },
+    'profile_updated': {
+      'en': 'Profile updated successfully!',
+      'hi': 'प्रोफ़ाइल सफलतापूर्वक अपडेट की गई!',
+      'mr': 'प्रोफाइल यशस्वीरित्या अद्यतनित केली!',
+    },
+    'aadhaar_reverify_title': {
+      'en': 'Aadhaar Re-Verification',
+      'hi': 'आधार पुनः सत्यापन',
+      'mr': 'आधार पुनर्तपासणी',
+    },
+    'close': {
+      'en': 'Close',
+      'hi': 'बंद करें',
+      'mr': 'बंद करा',
+    },
+    'my_qr_code': {
+      'en': 'My QR Code',
+      'hi': 'मेरा QR कोड',
+      'mr': 'माझा QR कोड',
+    },
+    'active_subsidies': {
+      'en': 'Active Subsidies & Discounts',
+      'hi': 'सक्रिय सब्सिडी और छूट',
+      'mr': 'सक्रिय अनुदान आणि सवलती',
+    },
+    'apmc_mandi_prices': {
+      'en': 'APMC Mandi Prices',
+      'hi': 'APMC मंडी भाव',
+      'mr': 'APMC बाजार भाव',
+    },
+    'all_cities_districts': {
+      'en': 'All Cities / Districts',
+      'hi': 'सभी शहर / ज़िले',
+      'mr': 'सर्व शहरे / जिल्हे',
+    },
+    'search_crops_in': {
+      'en': 'Search crops in',
+      'hi': 'फसल खोजें:',
+      'mr': 'पिके शोधा:',
+    },
+    'crops_count': {
+      'en': 'crops',
+      'hi': 'फसलें',
+      'mr': 'पिके',
+    },
+    'market_discounts': {
+      'en': 'Market & Discounts',
+      'hi': 'मंडी और छूट',
+      'mr': 'बाजार आणि सवलती',
+    },
+    'store_qr_code': {
+      'en': 'Store QR Code',
+      'hi': 'दुकान का QR कोड',
+      'mr': 'दुकानाचा QR कोड',
+    },
+    'no_transactions_yet': {
+      'en': 'No transactions yet.',
+      'hi': 'अभी कोई लेनदेन नहीं हुआ है।',
+      'mr': 'अद्याप कोणतेही व्यवहार नाहीत.',
+    },
+    'registered_crops_title': {
+      'en': 'Your Registered Crops',
+      'hi': 'आपकी पंजीकृत फसलें',
+      'mr': 'तुमची नोंदणीकृत पिके',
+    },
+    'todays_guide': {
+      'en': "Today's Guide",
+      'hi': 'आज का मार्गदर्शन',
+      'mr': 'आजचे मार्गदर्शन',
+    },
+    'youtube_video': {
+      'en': 'YouTube Video',
+      'hi': 'यूट्यूब वीडियो',
+      'mr': 'यूट्यूब व्हिडिओ',
+    },
+    'daily_quiz_plus': {
+      'en': 'Daily Quiz +100',
+      'hi': 'दैनिक क्विज़ +100',
+      'mr': 'दैनिक प्रश्नमंजुषा +100',
+    },
+    'ai_farming_guide': {
+      'en': 'AI Farming Guide',
+      'hi': 'AI कृषि मार्गदर्शिका',
+      'mr': 'AI शेती मार्गदर्शक',
+    },
+    'video_tutorials': {
+      'en': 'Video Tutorials',
+      'hi': 'वीडियो ट्यूटोरियल',
+      'mr': 'व्हिडिओ ट्युटोरियल',
+    },
   };
+
+  static final GoogleTranslator _translator = GoogleTranslator();
+  static final Map<String, String> _dynamicCache = {};
+
+  static String? getCachedDynamic(String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return clean;
+    final langCode = _instance.currentLanguageCode;
+    return _dynamicCache['$langCode::$clean'];
+  }
 
   /// Translate a predefined key into the currently selected language
   static String tr(String key) {
@@ -856,6 +1072,31 @@ class TranslationService extends ChangeNotifier {
       return map[langCode]!;
     }
     return map?['en'] ?? key;
+  }
+
+  /// Dynamically translate server-provided text (such as Admin-published tasks)
+  static Future<String> translateDynamic(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return clean;
+    final langCode = _instance.currentLanguageCode;
+    final cacheKey = '$langCode::$clean';
+    if (_dynamicCache.containsKey(cacheKey)) {
+      return _dynamicCache[cacheKey]!;
+    }
+    if (langCode == 'en' && RegExp(r'^[\x00-\x7F]+$').hasMatch(clean)) {
+      return clean;
+    }
+    try {
+      final result = await _translator
+          .translate(clean, to: langCode)
+          .timeout(const Duration(seconds: 4));
+      final translated = result.text.trim();
+      if (translated.isNotEmpty) {
+        _dynamicCache[cacheKey] = translated;
+        return translated;
+      }
+    } catch (_) {}
+    return clean;
   }
 
 
